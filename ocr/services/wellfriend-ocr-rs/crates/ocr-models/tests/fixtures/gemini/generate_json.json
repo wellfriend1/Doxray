@@ -1,0 +1,7 @@
+{
+  "candidates": [
+    {"content": {"parts": [{"text": "thinking summary", "thought": true}, {"text": "{\"invoice_number\":\"INV-001\",\"total\":\"42.00\"}"}], "role": "model"}, "finishReason": "STOP", "index": 0}
+  ],
+  "usageMetadata": {"promptTokenCount": 1300, "candidatesTokenCount": 25, "thoughtsTokenCount": 40, "cachedContentTokenCount": 300, "totalTokenCount": 1365},
+  "modelVersion": "gemini-vision-fixture"
+}

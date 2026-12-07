@@ -1,0 +1,100 @@
+{
+  "description": "Account-credit prices for every product that spends credits. Single source for Go metering (internal/metering, embedded copy checked by pnpm test:credit-prices), Rust charging (wf-platform-server compiles it in) and TypeScript (src/lib/credits/costs.ts, the pricing page, /llms.txt and the pricing JSON-LD). Change prices here only. A product block with charged=false holds a proposed price that no server enforces yet: no page shows it until its charge path exists and charged is set to true.",
+  "ocr": {
+    "description": "OCR (ocr-pdf) runs in AI mode only and needs the recorded AI processing agreement. credits = baseCredits + ceil(extraPageFactor x baseCredits x max(0, pages - includedPages)), rounded up once per job. Examples are in shared/pricing/ocr-credit-examples.fixture.json.",
+    "toolIds": ["ocr-pdf"],
+    "baseCredits": 5,
+    "includedPages": 15,
+    "extraPageFactor": 0.7
+  },
+  "normalUpscale": {
+    "creditsPerImage": 10
+  },
+  "blurFace": {
+    "creditsPerImage": 10
+  },
+  "premiumUpscale": {
+    "maxMegapixels": 132,
+    "tiers": [
+      { "maxMegapixels": 48, "credits": 20 },
+      { "maxMegapixels": 96, "credits": 50 },
+      { "maxMegapixels": 132, "credits": 70 }
+    ]
+  },
+  "aiEngine": {
+    "description": "Opt-in AI mode (engine: ai) for PDF tools: credits per billable page, plus the provider price table used for usage records and the per-job provider cost cap.",
+    "pagesPerCredit": 5,
+    "minimumCredits": 1,
+    "tableTools": {
+      "description": "AI mode for table extraction to a spreadsheet or JSON produces far more provider output per page, so these tools bill 1 credit per tableTools.pagesPerCredit pages (minimum aiEngine.minimumCredits). Every other AI tool uses aiEngine.pagesPerCredit.",
+      "pagesPerCredit": 2,
+      "toolIds": ["pdf-to-excel", "pdf-to-json", "pdf-table-extraction"]
+    },
+    "providerCostCapMinorPerCredit": 1,
+    "providerCostCapMinimumMinor": 2,
+    "anthropic": {
+      "model": "claude-haiku-5-5",
+      "usdPerMillionTokens": {
+        "input": 0.1,
+        "output": 0.5,
+        "longContextInput": 0.5,
+        "longContextOutput": 2.5
+      },
+      "longContextThresholdTokens": 100000,
+      "cacheWriteMultiplier": 1.25,
+      "cacheReadMultiplier": 0.1,
+      "batchMultiplier": 0.5
+    },
+    "marginGuard": {
+      "referenceInputTokensPerPage": 1500,
+      "referenceOutputTokensPerPage": 400,
+      "minimumCreditValueUsd": 0.0097,
+      "minimumMargin": 3
+    }
+  },
+  "studio": {
+    "description": "Studio tools: every tool of the website workspaces (shared/contracts/studio/catalog.json, POST /api/studio/v1/runs). credits = creditsPerRun + creditsPerExtraStep x ceil(max(0, pages - includedPages) / extraPagesStep), pages summed over the inputs. On the free plan, freePlanDailyRuns runs of at most freeRunMaxPages pages are free each UTC day (StudioAllowance, server-side); every other run, and every run on a paid plan, is paid from the account credits. Guests keep the catalogue guest allowance. Developer API calls stay on request units.",
+    "charged": true,
+    "creditsPerRun": 1,
+    "includedPages": 50,
+    "extraPagesStep": 50,
+    "creditsPerExtraStep": 1,
+    "freePlanDailyRuns": 10,
+    "freeRunMaxPages": 50
+  },
+  "pdfEditor": {
+    "description": "PDF editor: opening and viewing free; creditsPerSavedVersion per saved version. Proposed; not charged yet.",
+    "charged": false,
+    "creditsPerSavedVersion": 2
+  },
+  "signatures": {
+    "description": "Signatures: requestCredits per sent request with up to includedSigners signers, plus creditsPerExtraSigner per further signer; validationCredits per validated signed PDF. Proposed; not charged yet.",
+    "charged": false,
+    "requestCredits": 10,
+    "includedSigners": 5,
+    "creditsPerExtraSigner": 2,
+    "validationCredits": 1
+  },
+  "automations": {
+    "description": "Automations: creditsPerRun per run, plus each step tool cost. Proposed; not charged yet.",
+    "charged": false,
+    "creditsPerRun": 1
+  },
+  "agents": {
+    "description": "Agents: creditsPerStep per agent step, plus each tool cost, capped by the run budget. Proposed; not charged yet.",
+    "charged": false,
+    "creditsPerStep": 2
+  },
+  "forms": {
+    "description": "Forms: freeResponsesPerMonth responses a month free per account, then creditsPerResponse per response; comments and review free. Proposed; not charged yet.",
+    "charged": false,
+    "freeResponsesPerMonth": 50,
+    "creditsPerResponse": 1
+  },
+  "secureLinks": {
+    "description": "Secure links: basic links free; a verification, watermark or agreement gate costs gatedLinkCreditsPerMonth per link per month; an AI visitor summary costs aiVisitorSummaryCredits. Proposed; not charged yet.",
+    "charged": false,
+    "gatedLinkCreditsPerMonth": 1,
+    "aiVisitorSummaryCredits": 1
+  }
+}

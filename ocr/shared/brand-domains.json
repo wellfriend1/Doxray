@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "description": "Brand email domains. No self-service path may create a Wellfriend account (a User row) with an address on one of these domains or on any of their subdomains. Only an admin creating the user from the Admin panel is exempt. Signing in to an account that already exists is not affected. Read by Rust (wf_foundation::brand_domains), Go (internal/brandmail, through the generated copy) and TypeScript (src/lib/brand-domains.ts). Change this file only; run `node scripts/generate-brand-domains.mjs` for the Go copy.",
+  "brandDomains": [
+    "wellfriend.dev",
+    "wellfriend.com"
+  ],
+  "evidence": {
+    "wellfriend.dev": "NEXT_PUBLIC_APP_URL in .env.example and infra/core-rs/core.shared.env.example; the sender, support and employee mailbox domain (support@, noreply@, mail.wellfriend.dev); the legacy reserved-work-email rule.",
+    "wellfriend.com": "The company URL in sdk/contracts/ocr-v1.openapi.json (servers[0].url)."
+  },
+  "notBrand": {
+    "example.test": "The QA account domain.",
+    "wellfriend.test": "Reserved test TLD used by fixtures; never routable.",
+    "wellfriend.invalid": "Reserved invalid TLD used by the Free tool smoke account and fixtures.",
+    "wellfriend.ai": "Appears only as a link target in test fixtures; not an address domain.",
+    "dev.wellfriend.app": "The Android application id, not a domain."
+  }
+}

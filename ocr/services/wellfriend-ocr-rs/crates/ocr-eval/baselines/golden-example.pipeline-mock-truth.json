@@ -1,0 +1,539 @@
+{
+  "format": "wellfriend-ocr-eval-report",
+  "version": 1,
+  "engine": "pipeline-mock-truth",
+  "options": {
+    "case_fold": false,
+    "iou_threshold": 0.5,
+    "key_fields": [
+      "number",
+      "date",
+      "total",
+      "tax_id",
+      "vat_id"
+    ]
+  },
+  "buckets": {
+    "all": {
+      "documents": 4,
+      "pages": 4,
+      "missing_predictions": 0,
+      "failed_pages": 0,
+      "cer_micro": 0.0,
+      "cer_macro": 0.0,
+      "wer_micro": 0.0,
+      "wer_macro": 0.0,
+      "word_box_recall": 0.9682539682539683,
+      "word_box_precision": 0.9682539682539683,
+      "word_mean_iou": 0.8322271529171202,
+      "word_accuracy": 0.9650793650793651,
+      "symbol_box_recall": 0.8333333333333334,
+      "symbol_mean_iou": 0.6795606144010748,
+      "order_errors": 0.0,
+      "order_kendall_tau": 1.0,
+      "order_exact_page_share": 1.0,
+      "table_teds": 1.0,
+      "table_teds_struct": 1.0,
+      "table_cell_accuracy": 1.0,
+      "selection_precision": 1.0,
+      "selection_recall": 1.0,
+      "field_exact_match": 1.0,
+      "key_field_exact_match": 1.0,
+      "line_item_row_match": 1.0,
+      "check_pass_rate": 1.0,
+      "hallucinated_values": 0.0,
+      "injection_documents": 0,
+      "alignment_exact_share": 0.75,
+      "alignment_partial_share": 0.25,
+      "alignment_block_share": 0.0,
+      "cost_per_1000_pages": 0.67075
+    },
+    "difficulty:average": {
+      "documents": 1,
+      "pages": 1,
+      "missing_predictions": 0,
+      "failed_pages": 0,
+      "cer_micro": 0.0,
+      "cer_macro": 0.0,
+      "wer_micro": 0.0,
+      "wer_macro": 0.0,
+      "word_box_recall": 0.9191919191919192,
+      "word_box_precision": 0.9191919191919192,
+      "word_mean_iou": 0.7356518875769894,
+      "word_accuracy": 0.9090909090909091,
+      "order_errors": 0.0,
+      "order_kendall_tau": 1.0,
+      "order_exact_page_share": 1.0,
+      "selection_precision": 1.0,
+      "selection_recall": 1.0,
+      "injection_documents": 0,
+      "alignment_exact_share": 0.0,
+      "alignment_partial_share": 1.0,
+      "alignment_block_share": 0.0,
+      "cost_per_1000_pages": 0.73
+    },
+    "difficulty:clean": {
+      "documents": 2,
+      "pages": 2,
+      "missing_predictions": 0,
+      "failed_pages": 0,
+      "cer_micro": 0.0,
+      "cer_macro": 0.0,
+      "wer_micro": 0.0,
+      "wer_macro": 0.0,
+      "word_box_recall": 1.0,
+      "word_box_precision": 1.0,
+      "word_mean_iou": 0.9311730811993281,
+      "word_accuracy": 1.0,
+      "symbol_box_recall": 0.8333333333333334,
+      "symbol_mean_iou": 0.6795606144010748,
+      "order_errors": 0.0,
+      "order_kendall_tau": 1.0,
+      "order_exact_page_share": 1.0,
+      "table_teds": 1.0,
+      "table_teds_struct": 1.0,
+      "table_cell_accuracy": 1.0,
+      "field_exact_match": 1.0,
+      "key_field_exact_match": 1.0,
+      "line_item_row_match": 1.0,
+      "check_pass_rate": 1.0,
+      "hallucinated_values": 0.0,
+      "injection_documents": 0,
+      "alignment_exact_share": 1.0,
+      "alignment_partial_share": 0.0,
+      "alignment_block_share": 0.0,
+      "cost_per_1000_pages": 0.6425
+    },
+    "difficulty:hard": {
+      "documents": 1,
+      "pages": 1,
+      "missing_predictions": 0,
+      "failed_pages": 0,
+      "cer_micro": 0.0,
+      "cer_macro": 0.0,
+      "wer_micro": 0.0,
+      "wer_macro": 0.0,
+      "word_box_recall": 0.9814814814814815,
+      "word_box_precision": 0.9814814814814815,
+      "word_mean_iou": 0.8218085511966988,
+      "word_accuracy": 0.9814814814814815,
+      "order_errors": 0.0,
+      "order_kendall_tau": 1.0,
+      "order_exact_page_share": 1.0,
+      "table_teds": 1.0,
+      "table_teds_struct": 1.0,
+      "table_cell_accuracy": 1.0,
+      "injection_documents": 0,
+      "alignment_exact_share": 1.0,
+      "alignment_partial_share": 0.0,
+      "alignment_block_share": 0.0,
+      "cost_per_1000_pages": 0.6679999999999999
+    },
+    "doc_type:invoice": {
+      "documents": 1,
+      "pages": 1,
+      "missing_predictions": 0,
+      "failed_pages": 0,
+      "cer_micro": 0.0,
+      "cer_macro": 0.0,
+      "wer_micro": 0.0,
+      "wer_macro": 0.0,
+      "word_box_recall": 1.0,
+      "word_box_precision": 1.0,
+      "word_mean_iou": 0.9204670870026876,
+      "word_accuracy": 1.0,
+      "order_errors": 0.0,
+      "order_kendall_tau": 1.0,
+      "order_exact_page_share": 1.0,
+      "field_exact_match": 1.0,
+      "key_field_exact_match": 1.0,
+      "line_item_row_match": 1.0,
+      "check_pass_rate": 1.0,
+      "hallucinated_values": 0.0,
+      "injection_documents": 0,
+      "alignment_exact_share": 1.0,
+      "alignment_partial_share": 0.0,
+      "alignment_block_share": 0.0,
+      "cost_per_1000_pages": 0.9309999999999999
+    },
+    "doc_type:synthetic": {
+      "documents": 3,
+      "pages": 3,
+      "missing_predictions": 0,
+      "failed_pages": 0,
+      "cer_micro": 0.0,
+      "cer_macro": 0.0,
+      "wer_micro": 0.0,
+      "wer_macro": 0.0,
+      "word_box_recall": 0.9632352941176471,
+      "word_box_precision": 0.9632352941176471,
+      "word_mean_iou": 0.8182774574550635,
+      "word_accuracy": 0.9595588235294118,
+      "symbol_box_recall": 0.8333333333333334,
+      "symbol_mean_iou": 0.6795606144010748,
+      "order_errors": 0.0,
+      "order_kendall_tau": 1.0,
+      "order_exact_page_share": 1.0,
+      "table_teds": 1.0,
+      "table_teds_struct": 1.0,
+      "table_cell_accuracy": 1.0,
+      "selection_precision": 1.0,
+      "selection_recall": 1.0,
+      "injection_documents": 0,
+      "alignment_exact_share": 0.6666666666666666,
+      "alignment_partial_share": 0.3333333333333333,
+      "alignment_block_share": 0.0,
+      "cost_per_1000_pages": 0.584
+    },
+    "language:en": {
+      "documents": 4,
+      "pages": 4,
+      "missing_predictions": 0,
+      "failed_pages": 0,
+      "cer_micro": 0.0,
+      "cer_macro": 0.0,
+      "wer_micro": 0.0,
+      "wer_macro": 0.0,
+      "word_box_recall": 0.9682539682539683,
+      "word_box_precision": 0.9682539682539683,
+      "word_mean_iou": 0.8322271529171202,
+      "word_accuracy": 0.9650793650793651,
+      "symbol_box_recall": 0.8333333333333334,
+      "symbol_mean_iou": 0.6795606144010748,
+      "order_errors": 0.0,
+      "order_kendall_tau": 1.0,
+      "order_exact_page_share": 1.0,
+      "table_teds": 1.0,
+      "table_teds_struct": 1.0,
+      "table_cell_accuracy": 1.0,
+      "selection_precision": 1.0,
+      "selection_recall": 1.0,
+      "field_exact_match": 1.0,
+      "key_field_exact_match": 1.0,
+      "line_item_row_match": 1.0,
+      "check_pass_rate": 1.0,
+      "hallucinated_values": 0.0,
+      "injection_documents": 0,
+      "alignment_exact_share": 0.75,
+      "alignment_partial_share": 0.25,
+      "alignment_block_share": 0.0,
+      "cost_per_1000_pages": 0.67075
+    },
+    "language:en/difficulty:average": {
+      "documents": 1,
+      "pages": 1,
+      "missing_predictions": 0,
+      "failed_pages": 0,
+      "cer_micro": 0.0,
+      "cer_macro": 0.0,
+      "wer_micro": 0.0,
+      "wer_macro": 0.0,
+      "word_box_recall": 0.9191919191919192,
+      "word_box_precision": 0.9191919191919192,
+      "word_mean_iou": 0.7356518875769894,
+      "word_accuracy": 0.9090909090909091,
+      "order_errors": 0.0,
+      "order_kendall_tau": 1.0,
+      "order_exact_page_share": 1.0,
+      "selection_precision": 1.0,
+      "selection_recall": 1.0,
+      "injection_documents": 0,
+      "alignment_exact_share": 0.0,
+      "alignment_partial_share": 1.0,
+      "alignment_block_share": 0.0,
+      "cost_per_1000_pages": 0.73
+    },
+    "language:en/difficulty:clean": {
+      "documents": 2,
+      "pages": 2,
+      "missing_predictions": 0,
+      "failed_pages": 0,
+      "cer_micro": 0.0,
+      "cer_macro": 0.0,
+      "wer_micro": 0.0,
+      "wer_macro": 0.0,
+      "word_box_recall": 1.0,
+      "word_box_precision": 1.0,
+      "word_mean_iou": 0.9311730811993281,
+      "word_accuracy": 1.0,
+      "symbol_box_recall": 0.8333333333333334,
+      "symbol_mean_iou": 0.6795606144010748,
+      "order_errors": 0.0,
+      "order_kendall_tau": 1.0,
+      "order_exact_page_share": 1.0,
+      "table_teds": 1.0,
+      "table_teds_struct": 1.0,
+      "table_cell_accuracy": 1.0,
+      "field_exact_match": 1.0,
+      "key_field_exact_match": 1.0,
+      "line_item_row_match": 1.0,
+      "check_pass_rate": 1.0,
+      "hallucinated_values": 0.0,
+      "injection_documents": 0,
+      "alignment_exact_share": 1.0,
+      "alignment_partial_share": 0.0,
+      "alignment_block_share": 0.0,
+      "cost_per_1000_pages": 0.6425
+    },
+    "language:en/difficulty:hard": {
+      "documents": 1,
+      "pages": 1,
+      "missing_predictions": 0,
+      "failed_pages": 0,
+      "cer_micro": 0.0,
+      "cer_macro": 0.0,
+      "wer_micro": 0.0,
+      "wer_macro": 0.0,
+      "word_box_recall": 0.9814814814814815,
+      "word_box_precision": 0.9814814814814815,
+      "word_mean_iou": 0.8218085511966988,
+      "word_accuracy": 0.9814814814814815,
+      "order_errors": 0.0,
+      "order_kendall_tau": 1.0,
+      "order_exact_page_share": 1.0,
+      "table_teds": 1.0,
+      "table_teds_struct": 1.0,
+      "table_cell_accuracy": 1.0,
+      "injection_documents": 0,
+      "alignment_exact_share": 1.0,
+      "alignment_partial_share": 0.0,
+      "alignment_block_share": 0.0,
+      "cost_per_1000_pages": 0.6679999999999999
+    }
+  },
+  "documents": [
+    {
+      "id": "inv-0001",
+      "difficulty": "clean",
+      "doc_type": "invoice",
+      "languages": [
+        "en"
+      ],
+      "tags": [
+        "synthetic",
+        "extract"
+      ],
+      "missing_prediction": false,
+      "failed_pages": 0,
+      "pages": [
+        {
+          "page_no": 1,
+          "in_truth": true,
+          "in_prediction": true,
+          "chars": {
+            "edits": 0,
+            "reference": 274,
+            "hypothesis": 274
+          },
+          "words_text": {
+            "edits": 0,
+            "reference": 43,
+            "hypothesis": 43
+          },
+          "words": {
+            "truth_words": 43,
+            "pred_words": 43,
+            "iou_hits": 43,
+            "iou_sum": 39.58008474111557,
+            "text_correct": 43,
+            "order": {
+              "words": 43,
+              "pairs": 903,
+              "inversions": 0,
+              "adjacent_errors": 0
+            }
+          },
+          "alignment": "exact"
+        }
+      ],
+      "extract": {
+        "fields": 7,
+        "fields_exact": 7,
+        "key_fields": 5,
+        "key_fields_exact": 5,
+        "line_items": 3,
+        "line_items_exact": 3,
+        "checks": 4,
+        "checks_passed": 4,
+        "hallucinated": 0
+      },
+      "metrics": {
+        "pages": 1,
+        "cost_usd": 0.000931
+      }
+    },
+    {
+      "id": "synth-0003",
+      "difficulty": "clean",
+      "doc_type": "synthetic",
+      "languages": [
+        "en"
+      ],
+      "tags": [
+        "synthetic",
+        "layout:ruled-table"
+      ],
+      "missing_prediction": false,
+      "failed_pages": 0,
+      "pages": [
+        {
+          "page_no": 1,
+          "in_truth": true,
+          "in_prediction": true,
+          "chars": {
+            "edits": 0,
+            "reference": 502,
+            "hypothesis": 502
+          },
+          "words_text": {
+            "edits": 0,
+            "reference": 65,
+            "hypothesis": 65
+          },
+          "words": {
+            "truth_words": 65,
+            "pred_words": 65,
+            "iou_hits": 65,
+            "iou_sum": 60.986608028411865,
+            "text_correct": 65,
+            "symbols": {
+              "truth_symbols": 438,
+              "iou_hits": 365,
+              "iou_sum": 297.6475491076708
+            },
+            "order": {
+              "words": 65,
+              "pairs": 2080,
+              "inversions": 0,
+              "adjacent_errors": 0
+            }
+          },
+          "tables": {
+            "tables": 1,
+            "teds_sum": 1.0,
+            "teds_struct_sum": 1.0,
+            "truth_cells": 33,
+            "correct_cells": 33
+          },
+          "alignment": "exact"
+        }
+      ],
+      "metrics": {
+        "pages": 1,
+        "cost_usd": 0.000354
+      }
+    },
+    {
+      "id": "synth-0015",
+      "difficulty": "average",
+      "doc_type": "synthetic",
+      "languages": [
+        "en"
+      ],
+      "tags": [
+        "synthetic",
+        "layout:form",
+        "degraded:blur"
+      ],
+      "missing_prediction": false,
+      "failed_pages": 0,
+      "pages": [
+        {
+          "page_no": 1,
+          "in_truth": true,
+          "in_prediction": true,
+          "chars": {
+            "edits": 0,
+            "reference": 696,
+            "hypothesis": 696
+          },
+          "words_text": {
+            "edits": 0,
+            "reference": 99,
+            "hypothesis": 99
+          },
+          "words": {
+            "truth_words": 99,
+            "pred_words": 99,
+            "iou_hits": 91,
+            "iou_sum": 72.82953687012196,
+            "text_correct": 90,
+            "order": {
+              "words": 91,
+              "pairs": 4095,
+              "inversions": 0,
+              "adjacent_errors": 0
+            }
+          },
+          "selection": {
+            "true_positives": 26,
+            "predicted": 26,
+            "truth": 26
+          },
+          "alignment": "partial"
+        }
+      ],
+      "metrics": {
+        "pages": 1,
+        "cost_usd": 0.00073
+      }
+    },
+    {
+      "id": "synth-0023",
+      "difficulty": "hard",
+      "doc_type": "synthetic",
+      "languages": [
+        "en"
+      ],
+      "tags": [
+        "synthetic",
+        "layout:ruled-table",
+        "degraded:rotate"
+      ],
+      "missing_prediction": false,
+      "failed_pages": 0,
+      "pages": [
+        {
+          "page_no": 1,
+          "in_truth": true,
+          "in_prediction": true,
+          "chars": {
+            "edits": 0,
+            "reference": 796,
+            "hypothesis": 796
+          },
+          "words_text": {
+            "edits": 0,
+            "reference": 108,
+            "hypothesis": 108
+          },
+          "words": {
+            "truth_words": 108,
+            "pred_words": 108,
+            "iou_hits": 106,
+            "iou_sum": 88.75532352924347,
+            "text_correct": 106,
+            "order": {
+              "words": 106,
+              "pairs": 5565,
+              "inversions": 0,
+              "adjacent_errors": 0
+            }
+          },
+          "tables": {
+            "tables": 1,
+            "teds_sum": 1.0,
+            "teds_struct_sum": 1.0,
+            "truth_cells": 70,
+            "correct_cells": 70
+          },
+          "alignment": "exact"
+        }
+      ],
+      "metrics": {
+        "pages": 1,
+        "cost_usd": 0.000668
+      }
+    }
+  ]
+}

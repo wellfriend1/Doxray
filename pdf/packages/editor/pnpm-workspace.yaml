@@ -1,0 +1,3 @@
+# pnpm 11 needs build scripts approved: esbuild's postinstall checks its platform binary.
+allowBuilds:
+  esbuild: true

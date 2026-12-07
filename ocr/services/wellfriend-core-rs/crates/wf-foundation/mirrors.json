@@ -1,0 +1,17 @@
+{
+  "$comment": "TypeScript sources mirrored by wf-foundation modules (RC2-10). When a mirrored file changes, update its Rust port in the same change, then record the new sha256 here. scripts/code-quality-feedback-loop-tests.mjs fails while a hash is stale.",
+  "mirrors": {
+    "shared/limits/lua/sliding_window.lua": {
+      "port": "wf-foundation/src/cache.rs (SLIDING_WINDOW_SCRIPT, included)",
+      "sha256": "02f1d0d0b0326a02637946b2a95bc68209c2763445106465ea4c3e17e16ac9c1"
+    },
+    "src/lib/errors/respond.ts": {
+      "port": "wf-foundation/src/errors.rs (ApiError, ApiError::legacy)",
+      "sha256": "bb8bbbd9cb0a1df5578c35f5ab099cdccbbd2dbb38f49279fdd5d5392cd5ec38"
+    },
+    "src/backend/contracts/canonical-evidence.ts": {
+      "port": "wf-foundation/src/canonical_evidence.rs",
+      "sha256": "196615da407de0c36e507e90c3f178fb7a4ff57a80f09dfd47ddf20d8164fb35"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "msg_01FixtureJson",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-haiku-5-5",
+  "content": [
+    {"type": "thinking", "thinking": "", "signature": "sig-fixture"},
+    {"type": "text", "text": "{\"invoice_number\":\"INV-001\",\"total\":\"42.00\"}"}
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {"input_tokens": 410, "cache_creation_input_tokens": 520, "cache_read_input_tokens": 0, "output_tokens": 95}
+}

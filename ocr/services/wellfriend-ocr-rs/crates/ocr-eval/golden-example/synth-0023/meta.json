@@ -1,0 +1,13 @@
+{
+  "difficulty": "hard",
+  "doc_type": "synthetic",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "synthetic",
+    "layout:ruled-table",
+    "degraded:rotate"
+  ],
+  "notes": "ocr-eval synth seed 12643098543632990076 at 50 dpi"
+}

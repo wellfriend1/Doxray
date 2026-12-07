@@ -1,0 +1,86 @@
+target/
+.work/
+.env
+
+# Local-only Claude Code proxy launcher — routes auth through a third-party
+# server and prompts for an API key at runtime. Keep local; never commit
+# (so an edited copy can never leak a key).
+CLAUDE-CODE-CLI.bat
+
+# Python bytecode cache from the benchmark/harness scripts
+__pycache__/
+*.pyc
+
+# Local development scratch notes (not product); see docs/development.md
+ROUND6-SCRATCH.md
+_ox.txt
+
+# pdftohtml/pdftocairo cross-check output that leaks into the fixtures dir
+crates/engine/tests/fixtures/tracemonkey*.html
+crates/engine/tests/fixtures/*.ppm
+
+# Renderer-benchmark heavy data: the input corpus (~332 MB of third-party /
+# real-world / CVE-class / hostile PDFs, regenerable from the manifests) and the
+# generated results (rendered PNGs, ZIPs, per-file JSON — ~tens of thousands of
+# files). The harness scripts, README, manifests, and expected/ summaries ARE
+# tracked so the benchmark is reproducible; only the bulk data is excluded.
+# (The small ~220 KB extraction-benchmark corpus IS committed — it is product
+# evidence, ground-truth-labeled, and tiny.)
+renderer-benchmark/corpus/
+renderer-benchmark/results/
+test_corpus/
+
+# Robustness benchmark bulk PDFs are generated/downloaded locally. The manifest,
+# scripts, and docs are tracked; the PDF payloads are not.
+robustness-benchmark/corpus/
+robustness-benchmark/results/
+
+# Public head-to-head benchmark bulk data. The scripts and manifests are tracked,
+# but downloaded third-party PDFs and raw per-file benchmark output stay local.
+public-benchmark/corpus/
+public-benchmark/results/raw/
+.venv-public-benchmark/
+
+# Large-file profiling generated PDFs and raw run samples are local-only. The
+# harness, generator, and summarized docs are tracked.
+large-file-profile/generated/
+large-file-profile/generated-followup/
+large-file-profile/results/
+# Same local-only raw run samples when the harness is invoked from a nested
+# directory (e.g. fuzz/large-file-profile/results/). Anchored patterns above
+# only match at the repo root, so also match these anywhere.
+**/large-file-profile/generated/
+**/large-file-profile/generated-followup/
+**/large-file-profile/results/
+
+# Stray native build artifacts from compiling the C-ABI example locally.
+*.obj
+*.exp
+
+# Language binding build/test outputs. Source under bindings/** is tracked, but
+# .NET/Java build products are machine output and must not enter checkpoints.
+bindings/**/bin/
+bindings/**/obj/
+bindings/java/.gradle/
+bindings/java/build/
+bindings/java/target/
+crates/wellfriendpdf-wasm/node_modules/
+
+# wasm-bindgen / wasm-pack generated package for the browser demo. This is a
+# BUILD ARTIFACT (the compiled .wasm + JS glue + .d.ts), regenerated from
+# crates/wellfriendpdf-wasm via the commands in examples/browser/README.md. Not tracked
+# (large, regenerable, and would otherwise drift from the Rust source).
+crates/wellfriendpdf-wasm/examples/browser/pkg/
+
+# Fuzzing build/run outputs. Everything libFuzzer GENERATES at runtime
+# (mutated corpus entries, crash/timeout artifacts, lockfile, target dir) is
+# not tracked. Only the small hand-written SEED inputs under fuzz/corpus/ are
+# committed, via `git add -f` (large font seeds are NOT committed — the real
+# fonts already live in crates/engine/fonts/).
+fuzz/artifacts/
+fuzz/Cargo.lock
+fuzz/target/
+fuzz/corpus/
+
+# local build/sync archives
+wellpdfsdk-fix-*.tar.gz

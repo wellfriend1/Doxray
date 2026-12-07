@@ -1,0 +1,29 @@
+# Paths owned by the OCR component (relative to the repository root). One per line; a trailing slash is a directory.
+# A line with * is a glob. Everything here keeps the same layout in the component repository.
+
+# Engine workspace and the API crate (served by wellfriend-core-rs)
+services/wellfriend-ocr-rs/
+services/wellfriend-core-rs/crates/wf-ocr/
+
+# Customer dashboard, public tool page, Admin pages and shared UI code
+src/components/dashboard/ocr/
+src/components/ocr-admin/
+src/lib/ocr/
+src/app/dashboard/ocr/
+src/app/tools/ocr/
+src/app/admin/operations/ocr/
+
+# Contracts, docs, install and tests
+shared/contracts/ocr/
+docs/ocr/
+scripts/install-ocr-worker.sh
+scripts/ocr-pages-contract-tests.mjs
+scripts/ocr-provider-cleanup-tests.mjs
+
+# Database: the OCR models and their migrations
+prisma/models/ocr.prisma
+prisma/migrations/*ocr*
+
+# Fonts the eval tests render with
+public/fonts/pdf-edit/
+public/fonts/font-list.json

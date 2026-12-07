@@ -1,0 +1,24 @@
+[package]
+name = "ocr-intake"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "OCR intake: byte-sniffed file types, hard limits and archive guards, and page units from PDFs, images, Office files, CSV, e-mail (.eml and Outlook .msg) and ZIP archives."
+
+[dependencies]
+ocr-core.workspace = true
+ocr-raster.workspace = true
+zip.workspace = true
+quick-xml.workspace = true
+encoding_rs.workspace = true
+cfb.workspace = true
+
+[dev-dependencies]
+# The DOM reader the streaming Office reader replaced, kept as the oracle of
+# the equivalence tests.
+roxmltree.workspace = true
+ocr-raster = { workspace = true, features = ["fixtures"] }
+image.workspace = true
+tiff.workspace = true

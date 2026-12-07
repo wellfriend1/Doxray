@@ -1,0 +1,869 @@
+// Wellfriend OCR (docs/ocr/architecture.md §18, docs/ocr/rust-engine-plan.md
+// §3.3). A separate domain: every table keys on `userId` as a plain column,
+// with no relation into billing, credit, quota, tool, payment or identity
+// tables (architecture §2.4.2). Relations exist only between OCR models; the
+// wf-ocr test `tests/isolation.rs` fails if one gains any other. The file ships
+// in migrations of its own (`*_ocr_engine`, then `*_ocr_billing` for page
+// purchases), which can be dropped without touching any other table. The CHECK
+// constraints and the append-only ledger trigger live in those migrations.
+
+// ---------------------------------------------------------------------------
+// Page balance (architecture §3)
+
+/// One page account per person; the buckets hold the pages.
+model OcrPageAccount {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  /// Browser jobs may spend top-up pages once browser pages run out.
+  overflow             Boolean   @default(true)
+  /// Negative balance after a chargeback: new jobs are refused.
+  restricted           Boolean   @default(false)
+  /// When the sweepers last checked this account's ledger invariants
+  /// (once a day; a mismatch alerts and is never corrected automatically).
+  reconciledAt         DateTime?
+  /// Paused for review by the spend alert (architecture §16): this account's
+  /// AI cost per page ran above 3× its mode's average. The lease queue runs
+  /// none of its tasks while it is set; an admin clears it.
+  spendReviewAt        DateTime?
+  /// What the spend alert measured (cost per page, the mode's average, pages).
+  spendReviewNote      String?
+  /// When the last review was cleared: the alert measures only later spend.
+  spendReviewClearedAt DateTime?
+  /// The free grant was refused at this time for the address whose SHA-256
+  /// is `freeGrantRefusedFor`; reused for 15 minutes (`wf_ocr::free_grant`).
+  freeGrantRefusedAt   DateTime?
+  freeGrantRefusedFor  String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  buckets      OcrPageBucket[]
+  ledger       OcrLedgerEntry[]
+  reservations OcrReservation[]
+
+  @@index([reconciledAt])
+  @@index([spendReviewAt])
+}
+
+/// The once-per-person free grant (1,000 API + 2,000 browser pages). Unique on
+/// the account and on each identity signal (architecture §16): the verified
+/// e-mail hash, the Google account's subject hash and a verified phone
+/// number's hash, so a re-created account with the same address, Google
+/// account or phone is not granted again.
+model OcrFreeGrant {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  emailHash     String   @unique
+  /// SHA-256 of the Google subject, read from the sign-in `Account` row.
+  googleSubHash String?  @unique
+  /// SHA-256 of a verified E.164 phone number (no verified source yet).
+  phoneHash     String?  @unique
+  apiPages      Int
+  browserPages  Int
+  createdAt     DateTime @default(now())
+}
+
+/// A pool of pages with one channel, one source and an optional expiry.
+/// available = pagesTotal - pagesUsed - pagesReserved, never negative except
+/// for a top-up bucket after a refund or chargeback (REVERSAL) took back pages
+/// already used; the account is restricted until that deficit is repaid.
+model OcrPageBucket {
+  id            String    @id @default(cuid())
+  accountId     String
+  userId        String
+  /// api | browser | both
+  channel       String
+  /// free_api | free_browser | plan | topup | topup_bonus | adjustment
+  source        String
+  /// What created the bucket ("free", a top-up or plan period id, an adjustment id).
+  sourceRef     String
+  pagesTotal    Int       @default(0)
+  pagesUsed     Int       @default(0)
+  pagesReserved Int       @default(0)
+  /// Pages REVERSAL entries took back (a refund or chargeback of a top-up or
+  /// a plan payment):
+  /// the most the bucket may be over-spent by (used + reserved <= total + reversed).
+  pagesReversed Int       @default(0)
+  expiresAt     DateTime?
+  /// Set when the expiry sweeper wrote the bucket's EXPIRE entry.
+  expiredAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  account OcrPageAccount   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  entries OcrLedgerEntry[]
+
+  @@unique([accountId, source, sourceRef])
+  @@index([userId, channel, expiresAt])
+  @@index([expiresAt, expiredAt])
+}
+
+/// Append-only (a trigger refuses UPDATE and DELETE, except pseudonymising
+/// `userId` on account deletion). `pages` is the entry's effect: GRANT, TOPUP,
+/// TOPUP_BONUS, ADJUST, EXPIRE, REVERSAL change pagesTotal (EXPIRE and REVERSAL
+/// negative, ADJUST signed); RESERVE, COMMIT, RELEASE and REFUND move a
+/// positive count between reserved, used and available.
+model OcrLedgerEntry {
+  id             String   @id @default(cuid())
+  accountId      String
+  userId         String
+  bucketId       String
+  /// GRANT | RESERVE | COMMIT | RELEASE | TOPUP | TOPUP_BONUS | REFUND | EXPIRE | ADJUST | REVERSAL
+  type           String
+  pages          Int
+  reservationId  String?
+  jobId          String?
+  pageNo         Int?
+  /// The COMMIT entry a REFUND reverses.
+  reversesId     String?
+  reason         String?
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+
+  account     OcrPageAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  bucket      OcrPageBucket   @relation(fields: [bucketId], references: [id], onDelete: Restrict)
+  reservation OcrReservation? @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+
+  @@index([accountId, createdAt])
+  @@index([bucketId, type])
+  // The partial index on (reversesId) WHERE reversesId IS NOT NULL (a
+  // commit's refunds) is created by migration 20261102000200_ocr_worker_indexes;
+  // Prisma cannot express partial indexes, so it is intentionally absent here.
+  @@index([reservationId, bucketId])
+  @@index([jobId])
+}
+
+/// Pages held for one job, drawn from buckets in spending order. The per-bucket
+/// open count is derived from the ledger (RESERVE - COMMIT - RELEASE).
+model OcrReservation {
+  id             String    @id @default(cuid())
+  accountId      String
+  userId         String
+  jobId          String    @unique
+  /// api | browser
+  channel        String
+  pages          Int
+  pagesCommitted Int       @default(0)
+  pagesReleased  Int       @default(0)
+  /// [{ bucketId, source, pages }] in spending order, as reserved.
+  split          Json
+  /// OPEN | CLOSED
+  status         String    @default("OPEN")
+  expiresAt      DateTime
+  closedAt       DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  account OcrPageAccount   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  entries OcrLedgerEntry[]
+
+  @@index([status, expiresAt])
+  @@index([userId, status])
+}
+
+/// One free run of the monthly browser allowance (architecture §3.8,
+/// `wf_ocr::allowance`): a browser job of at most 15 pages admitted without a
+/// reservation, 100 per person per UTC month. No page leaves a bucket for it.
+/// A failed or canceled run is returned once (`returnedAt`), which frees its
+/// place in the month.
+model OcrMonthlyFreeRun {
+  id         String    @id @default(cuid())
+  userId     String
+  /// The UTC month the run was admitted in (`YYYY-MM`, the database's clock).
+  month      String
+  jobId      String    @unique
+  pages      Int
+  returnedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, month])
+}
+
+/// One free run of a guest (not signed in, the Studio guest of
+/// `wf_foundation::studio_guest`; architecture §3.9): a guest job of at
+/// most 15 pages, 100 per guest and 100 per network (`networkKey`, the HMAC
+/// key of the client address) per UTC month. A guest job that is not free
+/// fails at intake with `sign_up_required`. A failed or canceled run is
+/// returned once (`returnedAt`).
+model OcrGuestFreeRun {
+  id         String    @id @default(cuid())
+  guestId    String
+  networkKey String
+  /// The UTC month the run was admitted in (`YYYY-MM`, the database's clock).
+  month      String
+  jobId      String    @unique
+  pages      Int
+  returnedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([guestId, month])
+  @@index([networkKey, month])
+}
+
+// ---------------------------------------------------------------------------
+// API keys and idempotency (architecture §13)
+
+/// `ocr_live_…` / `ocr_test_…`. Only an HMAC-SHA256 of the key (server pepper)
+/// is stored, plus the last four characters for display.
+model OcrApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  /// live | test
+  mode       String
+  /// ocr_live_ | ocr_test_
+  prefix     String
+  keyHmac    String    @unique
+  last4      String
+  scopes     String[]  @default([])
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+/// A write's `Idempotency-Key`: a replay returns the stored response; the same
+/// key with a different request is `409 idempotency_conflict`. Kept 24 hours.
+model OcrIdempotencyKey {
+  id             String   @id @default(cuid())
+  userId         String
+  key            String
+  /// "METHOD /path" of the first request.
+  scope          String
+  requestHash    String
+  /// pending | completed
+  status         String   @default("pending")
+  responseStatus Int?
+  responseBody   Json?
+  resourceId     String?
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, key])
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// AI-processing agreement (architecture §14.4)
+
+/// An accepted version of the OCR AI-processing agreement, with the SHA-256 of
+/// the exact text accepted (`wf_ocr::consent`). Browser jobs need the version
+/// in force; a new version or text is accepted again. Kept, pseudonymized,
+/// when the account is erased.
+model OcrConsent {
+  id               String   @id @default(cuid())
+  userId           String
+  agreementVersion String
+  textSha256       String
+  acceptedAt       DateTime @default(now())
+
+  @@unique([userId, agreementVersion, textSha256])
+}
+
+// ---------------------------------------------------------------------------
+// Jobs, pages and the lease queue (architecture §15, plan §10)
+
+model OcrJob {
+  /// `ocrjob_<cuid>`
+  id                 String    @id
+  userId             String
+  apiKeyId           String?
+  /// api | browser
+  channel            String
+  /// read | extract
+  mode               String
+  /// read-v1 | extract-v1 (the only engine name users see)
+  engine             String
+  /// queued | running | completed | partially_completed | failed | canceled
+  status             String    @default("queued")
+  testMode           Boolean   @default(false)
+  /// fast | standard | high
+  quality            String    @default("standard")
+  options            Json
+  inputKey           String?
+  inputName          String?
+  inputMediaType     String?
+  inputBytes         Int       @default(0)
+  inputSha256        String?
+  /// Null until intake has counted the pages.
+  pageCount          Int?
+  pagesDone          Int       @default(0)
+  pagesFailed        Int       @default(0)
+  pagesCharged       Int       @default(0)
+  pagesFree          Int       @default(0)
+  errorCode          String?
+  idempotencyKey     String?
+  webhookUrl         String?
+  /// The canonical result document (`ocr/{userId}/{jobId}/result/document.json`).
+  resultKey          String?
+  /// Uploads and page images are deleted at this time (24 h).
+  inputExpiresAt     DateTime
+  /// Results are deleted at this time (24 h, or 30 days with history on).
+  retentionExpiresAt DateTime
+  contentDeletedAt   DateTime?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  canceledAt         DateTime?
+  /// A guest's job (`userId` is the internal guest owner,
+  /// `wf_foundation::studio_guest::GUEST_OWNER_USER_ID`): the guest id and
+  /// the HMAC key of its network, read at intake for the guest allowance.
+  guestId            String?
+  guestNetworkKey    String?
+  /// QF-6400: the AI model the job was admitted on (`anthropic/<model id>`,
+  /// from the Admin AI model switch), so it finishes on that model when the
+  /// switch moves. Null for test-key sample jobs. Never shown to customers.
+  aiModel            String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  pages       OcrPage[]
+  tasks       OcrPageTask[]
+  checkpoints OcrStageCheckpoint[]
+
+  // The input retention's partial index on (inputExpiresAt) WHERE inputKey
+  // IS NOT NULL is created by migration 20261102000200_ocr_worker_indexes;
+  // Prisma cannot express partial indexes, so it is intentionally absent here.
+  @@index([userId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@index([status, updatedAt])
+  @@index([guestId, createdAt])
+  @@index([retentionExpiresAt, contentDeletedAt])
+  @@index([createdAt])
+}
+
+model OcrPage {
+  id             String   @id @default(cuid())
+  jobId          String
+  userId         String
+  pageNo         Int
+  /// pending | running | succeeded | failed | blank | duplicate | canceled
+  status         String   @default("pending")
+  /// born_digital | scanned | blank | cells
+  kind           String?
+  charged        Boolean  @default(false)
+  errorCode      String?
+  resultKey      String?
+  checkpointHash String?
+  imageSha256    String?
+  /// Per-person dedupe (architecture §5.2): content hash plus what changes the
+  /// result. A later upload of the same page by the same person within 24
+  /// hours reuses this page's result (`wf_ocr::dedupe`).
+  dedupeHash     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  job OcrJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, pageNo])
+  @@index([userId, imageSha256])
+  @@index([userId, dedupeHash])
+}
+
+/// OCR's own lease queue (`FOR UPDATE SKIP LOCKED`). `pageNo` 0 is a job-level
+/// task (intake, finalize).
+model OcrPageTask {
+  id             String    @id @default(cuid())
+  jobId          String
+  userId         String
+  pageNo         Int       @default(0)
+  /// intake | page | finalize
+  stage          String
+  /// queued | leased | succeeded | failed | canceled
+  status         String    @default("queued")
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(5)
+  priority       Int       @default(0)
+  leaseOwner     String?
+  leaseExpiresAt DateTime?
+  heartbeatAt    DateTime?
+  availableAt    DateTime  @default(now())
+  /// The first time the task was leased; null while it waits for its turn.
+  /// Pages per minute count page tasks first leased in the last minute.
+  firstLeasedAt  DateTime?
+  /// Stage input. The intake payload may hold an envelope-encrypted file
+  /// password, which intake removes once it has opened the file.
+  payload        Json      @default("{}")
+  lastErrorCode  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  job OcrJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  // The lease's partial expression index OcrPageTask_queued_lease_idx on
+  // (userId, page start, priority, availableAt, pageNo, id) WHERE status =
+  // 'queued' is created by migration 20261102000200_ocr_worker_indexes; Prisma
+  // cannot express it, so it is intentionally absent here.
+  @@unique([jobId, stage, pageNo])
+  @@index([status, availableAt, priority])
+  @@index([status, leaseExpiresAt])
+  @@index([firstLeasedAt])
+}
+
+/// AI cost per person, mode and UTC day (architecture §16): the global free
+/// tier's daily dollar cap sums the free lane's rows of the day, and the spend
+/// alert compares each account's cost per page with its mode's average.
+/// Internal only; never shown to users.
+model OcrSpendDay {
+  id           String   @id @default(cuid())
+  userId       String
+  /// The UTC day the cost was incurred.
+  day          DateTime @db.Date
+  /// read | extract
+  mode         String
+  /// true: the person had never paid (the free lane) when the cost was incurred.
+  free         Boolean
+  /// Pages the engine read (a stored or duplicate page costs nothing).
+  pages        Int      @default(0)
+  costMicroUsd BigInt   @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([day, userId, mode, free])
+  @@index([day, free])
+  @@index([userId, day])
+}
+
+/// A stage output stored by content hash, so a page can re-run from any stage.
+model OcrStageCheckpoint {
+  id           String   @id @default(cuid())
+  jobId        String
+  userId       String
+  pageNo       Int
+  stage        String
+  inputHash    String
+  outputKey    String
+  outputSha256 String?
+  createdAt    DateTime @default(now())
+
+  job OcrJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, pageNo, stage, inputHash])
+}
+
+/// A person's saved Extract template (architecture §9.4): a custom schema or
+/// a list of questions under a name. Jobs name it by `template_id`; its schema
+/// or questions are copied into the job's options at admission, so editing or
+/// deleting it never changes a queued job. Ships in its own migration
+/// (`*_ocr_templates`).
+model OcrTemplate {
+  /// `ocrtpl_<cuid>`
+  id        String   @id
+  userId    String
+  name      String
+  /// JSON Schema or a field list, checked by the extractor's rules.
+  schema           Json?
+  queries          String[]  @default([])
+  /// Output shaping of XLSX and CSV (architecture §9.5): columns, grain,
+  /// date style, separators, currency, metadata. Checked by the API.
+  shaping          Json?
+  /// ready | building | failed. A template made from a plain-English
+  /// description is `building` until the OCR worker's `build_schema` call.
+  status           String    @default("ready")
+  /// The plain-English request a built template came from.
+  description      String?
+  /// The public error code (and code-written reason) of a failed build.
+  errorCode        String?
+  errorReason      String?
+  buildAttempts    Int       @default(0)
+  buildAvailableAt DateTime?
+  leaseOwner       String?
+  leaseExpiresAt   DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId, createdAt])
+  @@index([status, buildAvailableAt])
+}
+
+// ---------------------------------------------------------------------------
+// Model routing and prompts (plan §5.3, architecture §17.3)
+
+/// Role + quality tier → a chain of models. `userId` set = a per-tenant override.
+model OcrModelRoute {
+  id        String   @id @default(cuid())
+  role      String
+  /// fast | standard | high
+  tier      String
+  userId    String?
+  /// [{ provider, model, ... }] in fallback order; never shown to users.
+  chain     Json
+  active    Boolean  @default(true)
+  /// The admin who made the change, and why.
+  updatedBy String
+  reason    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([role, tier, active])
+  @@index([active, createdAt])
+  @@index([userId])
+}
+
+model OcrPromptVersion {
+  id        String   @id @default(cuid())
+  role      String
+  version   Int
+  text      String
+  sha256    String
+  /// draft | live | retired
+  status    String   @default("draft")
+  evalRunId String?
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([role, version])
+}
+
+/// One model call (architecture §7.1, §17.4), written by the OCR worker for the
+/// private Admin live-monitoring dashboard. Internal only: model keys never
+/// reach a user. The extract call of each extracted document also carries
+/// that document's outcome (`checksPassed`, `repaired`, `confidence`,
+/// `documentPages`). Ships in `*_ocr_model_monitoring`.
+model OcrModelCall {
+  id            String   @id
+  userId        String
+  jobId         String?
+  /// Null for a job-level call (classify, extract, repair, a template build).
+  pageNo        Int?
+  role          String
+  modelKey      String
+  /// 0: the route's primary step; above it a fallback.
+  escalation    Int      @default(0)
+  /// ok | refused | truncated | the failure's kind (timeout, schema_mismatch, …)
+  outcome       String
+  attempts      Int      @default(1)
+  cached        Boolean  @default(false)
+  inputTokens   Int      @default(0)
+  outputTokens  Int      @default(0)
+  cachedTokens  Int      @default(0)
+  costMicroUsd  BigInt   @default(0)
+  latencyMs     Int      @default(0)
+  docType       String?
+  documentNo    Int?
+  documentPages Int?
+  checksPassed  Boolean?
+  repaired      Boolean?
+  confidence    Float?
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([modelKey, createdAt])
+  @@index([jobId])
+}
+
+/// Each OCR worker's engine status (architecture §15.4): degraded while a
+/// model's circuit breaker is open or leasing is paused after a provider
+/// outage. `GET /api/ocr/v1/health` reads fresh reports into `degraded`.
+model OcrEngineStatus {
+  workerId     String   @id
+  degraded     Boolean  @default(false)
+  openCircuits Int      @default(0)
+  paused       Boolean  @default(false)
+  reportedAt   DateTime
+  /// The `OcrModelRoute` revision this worker runs (`builtin`: its built-in
+  /// routes), and why it did not take the stored table when it did not.
+  routesRevision String?
+  routesNote     String?
+
+  @@index([reportedAt])
+}
+
+/// The check-pass paging alert (architecture §17.4): one row per model and
+/// alert window, so a model pages once per window. Internal only.
+model OcrQualityAlert {
+  id                String   @id @default(cuid())
+  modelKey          String
+  windowStart       DateTime
+  checkPassRate     Float
+  baselineRate      Float
+  documents         Int
+  baselineDocuments Int
+  createdAt         DateTime @default(now())
+
+  @@unique([modelKey, windowStart])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Webhooks (architecture §13.3)
+
+/// The signing secret (`whsec_…`) is envelope-encrypted
+/// (`wf_foundation::envelope`); only its SHA-256 and last four characters are
+/// readable without the key service.
+model OcrWebhookEndpoint {
+  id                  String    @id @default(cuid())
+  userId              String
+  url                 String
+  events              String[]  @default([])
+  /// active | disabled
+  status              String    @default("active")
+  secretCiphertext    Bytes
+  secretEncryption    Json
+  secretWrappedKey    String
+  secretSha256        String
+  secretLast4         String
+  consecutiveFailures Int       @default(0)
+  lastSuccessAt       DateTime?
+  lastFailureAt       DateTime?
+  deletedAt           DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  deliveries OcrWebhookDelivery[]
+
+  @@index([userId, createdAt])
+}
+
+model OcrWebhookDelivery {
+  /// `ocrmsg_<cuid>`; sent as the `webhook-id` header.
+  id             String    @id
+  endpointId     String
+  userId         String
+  jobId          String?
+  event          String
+  /// One delivery per endpoint, event and subject.
+  dedupeKey      String    @unique
+  payload        Json
+  /// pending | delivered | failed
+  status         String    @default("pending")
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime
+  lastStatusCode Int?
+  lastError      String?
+  deliveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  endpoint OcrWebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Page purchases (architecture §3.1, §3.6, §3.7). OCR's own payment records:
+// never PaymentOrder, PaymentTransaction or BillingSubscription. Money is
+// integer minor units; no card data is ever stored.
+
+/// The top-up tier table (configuration, not per person): paying `minUsd`
+/// buys `pages`; a custom amount uses the highest active tier at or below it.
+model OcrTopUpTier {
+  id        String   @id @default(cuid())
+  minUsd    Int      @unique
+  pages     Int
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// One page top-up: the quote at checkout (with the tier it was bought at),
+/// the provider checkout and payment, and what refunds or a chargeback took
+/// back. pending -> paid -> refunded | disputed -> charged_back; pending -> failed.
+model OcrTopUp {
+  id                  String    @id @default(cuid())
+  userId              String
+  /// pending | paid | failed | refunded | disputed | charged_back
+  status              String    @default("pending")
+  /// test | live
+  mode                String
+  /// The tier snapshot: its minimum and the pages it gives at that minimum.
+  tierMinUsd          Int
+  tierPages           Int
+  /// Whole dollars of record; basePages = usdAmount * 1000.
+  usdAmount           Int
+  amountMinor         Int
+  currency            String
+  basePages           Int
+  bonusPages          Int
+  idempotencyKey      String
+  providerCheckoutId  String?   @unique
+  providerPaymentId   String?   @unique
+  refundedMinor       Int       @default(0)
+  basePagesReversed   Int       @default(0)
+  bonusPagesReversed  Int       @default(0)
+  /// Provider refund ids already applied (each reverses pages once).
+  providerRefundIds   String[]  @default([])
+  /// The status a dispute interrupted, restored when the dispute is won.
+  statusBeforeDispute String?
+  failureCode         String?
+  paidAt              DateTime?
+  failedAt            DateTime?
+  refundedAt          DateTime?
+  disputedAt          DateTime?
+  /// When the hourly reconciliation last asked the provider about it.
+  reconciledAt        DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// The browser plan: 5,000 browser pages each billing month, granted when the
+/// provider confirms the period (the bucket expires at the period end).
+model OcrPlanSubscription {
+  id                     String    @id @default(cuid())
+  userId                 String
+  /// pending | active | on_hold | cancelled | expired | failed
+  status                 String    @default("pending")
+  /// test | live
+  mode                   String
+  idempotencyKey         String
+  providerCheckoutId     String?   @unique
+  /// The hosted checkout's URL, so a second request reuses the open
+  /// checkout instead of opening another.
+  providerCheckoutUrl    String?
+  providerSubscriptionId String?   @unique
+  pagesPerPeriod         Int       @default(5000)
+  amountMinor            Int?
+  currency               String?
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  nextRenewalAt          DateTime?
+  cancelAtPeriodEnd      Boolean   @default(false)
+  cancelledAt            DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+}
+
+/// One confirmed browser-plan payment, so a refund or chargeback reverses the
+/// period pages it paid for (the plan bucket whose `sourceRef` is `periodRef`).
+model OcrPlanPayment {
+  id                     String   @id
+  userId                 String
+  planId                 String
+  providerPaymentId      String   @unique
+  providerSubscriptionId String?
+  /// paid | refunded | disputed | charged_back
+  status                 String   @default("paid")
+  amountMinor            Int
+  currency               String
+  paidAt                 DateTime
+  /// The plan bucket's `sourceRef` (`{planId}:{periodStart}`), once matched.
+  periodRef              String?
+  refundedMinor          Int      @default(0)
+  pagesReversed          Int      @default(0)
+  providerRefundIds      String[] @default([])
+  statusBeforeDispute    String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@index([userId, paidAt])
+  @@index([planId, paidAt])
+}
+
+/// One provider dispute of an OCR payment (a top-up's or a plan payment's):
+/// its latest step and the time of the event that set it, so dispute events
+/// delivered out of order settle as the final one says
+/// (`wf_ocr::billing::disputes`).
+model OcrPaymentDispute {
+  id                String   @id
+  userId            String
+  providerDisputeId String   @unique
+  providerPaymentId String
+  /// open | closed | lost
+  status            String
+  /// The provider's event type or `dispute_status` that set it.
+  providerStatus    String
+  statusAt          DateTime
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([providerPaymentId])
+  @@index([userId])
+}
+
+/// Every payment event delivered to the OCR billing webhook, once per provider
+/// event id. Only the digest of the signed body is kept, never the body.
+model OcrBillingEvent {
+  id              String    @id @default(cuid())
+  provider        String    @default("dodo")
+  providerEventId String    @unique
+  type            String
+  /// Set when the event belongs to an OCR purchase; a foreign event has none.
+  userId          String?
+  topUpId         String?
+  planId          String?
+  /// received | processed | ignored | failed | review
+  outcome         String    @default("received")
+  reason          String?
+  payloadSha256   String
+  receivedAt      DateTime  @default(now())
+  processedAt     DateTime?
+
+  @@index([userId, receivedAt])
+  @@index([outcome, receivedAt])
+}
+
+// ---------------------------------------------------------------------------
+// The Admin AI model switch (QF-6400, migration *_ocr_ai_model_switch): the
+// model registry and the model OCR runs on are data edited from the private
+// Admin (Wellfriend OCR, AI models), never fixed in code. Global
+// configuration tables, like OcrModelRoute. The CHECK constraints and the
+// seed rows live in the migration.
+
+/// The AI model registry: each model a feature can run on.
+model OcrAiModel {
+  /// `aimodel_<id>`
+  id                   String          @id
+  /// anthropic
+  provider             String
+  /// The provider's model id, sent on the wire. Never shown to customers.
+  providerModel        String
+  /// The Admin's name for it (e.g. "Sonnet").
+  displayName          String
+  /// Admin may switch a feature to it (once its test call passed).
+  enabled              Boolean         @default(false)
+  /// How the model turns thinking off: disabled | between_tools | never
+  thinkingOff          String
+  /// The highest effort at which thinking can be turned off.
+  thinkingOffMaxEffort String          @default("high")
+  maxOutputTokens      Int
+  maxImageLongEdge     Int             @default(1568)
+  contextTokens        Int
+  /// [{ upToPromptTokens, input, output, cacheRead, cacheWrite }], micro-USD
+  /// per million tokens: provider cost records and the per-page AI budget.
+  priceTiers           Json
+  /// Percent of the price charged on the provider's batch path.
+  batchPercent         Int             @default(50)
+  /// The AI budget of one page on this model, micro-USD (null: the OCR
+  /// worker's default). A dearer model may need a higher cap.
+  pageBudgetMicroUsd   Int?
+  /// The one tiny real call through the OCR worker: pending | testing | passed | failed
+  probeStatus          String          @default("pending")
+  probeDetail          String?
+  probeRequestedAt     DateTime        @default(now())
+  probeLeasedBy        String?
+  probeLeasedUntil     DateTime?
+  probedAt             DateTime?
+  createdBy            String
+  updatedBy            String
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  switches OcrAiModelSwitch[]
+
+  @@unique([provider, providerModel])
+  @@index([probeStatus, probeRequestedAt])
+}
+
+/// The active model per AI feature (`ocr`): a registry entry, or none (Off).
+model OcrAiModelSwitch {
+  feature   String   @id
+  /// Null: the feature is off.
+  modelId   String?
+  revision  Int      @default(1)
+  updatedBy String
+  reason    String?
+  updatedAt DateTime @updatedAt
+
+  model OcrAiModel? @relation(fields: [modelId], references: [id], onDelete: Restrict)
+}

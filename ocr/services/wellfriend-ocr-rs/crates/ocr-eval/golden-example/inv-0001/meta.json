@@ -1,0 +1,12 @@
+{
+  "difficulty": "clean",
+  "doc_type": "invoice",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "synthetic",
+    "extract"
+  ],
+  "notes": "examples/golden_invoice.rs at 100 dpi: Read truth and Extract truth"
+}

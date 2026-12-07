@@ -1,0 +1,6 @@
+{
+  "output": {"message": {"role": "assistant", "content": [{"text": "# ACME"}]}},
+  "stopReason": "max_tokens",
+  "usage": {"inputTokens": 2100, "outputTokens": 4000, "totalTokens": 6100},
+  "metrics": {"latencyMs": 9000}
+}

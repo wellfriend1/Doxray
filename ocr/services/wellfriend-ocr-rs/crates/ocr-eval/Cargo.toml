@@ -1,0 +1,32 @@
+[package]
+name = "ocr-eval"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "OCR evaluation tools: the synthetic test set, the golden set, scoring, engine comparison, the regression gate and confidence calibration."
+
+[[bin]]
+name = "ocr-eval"
+path = "src/main.rs"
+
+[dependencies]
+ocr-core.workspace = true
+ocr-vision.workspace = true
+ocr-raster.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rayon.workspace = true
+rustybuzz.workspace = true
+wellfriend-glyph-raster.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+ocr-raster = { workspace = true, features = ["fixtures"] }
+# Round-trip tests: the canonical truth rendered as Textract and Vision JSON
+# must parse back through `compare` and score as perfect.
+ocr-render = { path = "../ocr-render" }
+# The orientation tests ask the pipeline's own question rule
+# (`tests/orientation_cyrillic.rs`).
+ocr-pipeline = { path = "../ocr-pipeline" }

@@ -1,0 +1,498 @@
+.wf-dtp-field{
+  color: var(--text-primary);
+}
+
+.wf-dtp-input-shell{
+  position: relative;
+  min-width: 0;
+}
+
+/* QF-2818: the calendar button is a 40px touch target below a desktop window (it sits inside the 44px field). */
+@media (max-width: 1279.98px){ .wf-dtp-trigger{ width: 2.5rem !important; height: 2.5rem !important; right: 0.15rem !important; } }
+.wf-dtp-trigger{
+  position: absolute;
+  top: 50%;
+  right: 0.45rem;
+  display: inline-grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 2px solid transparent;
+  border-radius: var(--wf-picker-radius, 6px);
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+  color: var(--text-brand);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.wf-dtp-trigger:hover,
+.wf-dtp-trigger:focus-visible{
+  border-color: var(--border-brand);
+  background: color-mix(in srgb, var(--brand) 17%, var(--bg-elevated));
+  outline: none;
+}
+
+.wf-dtp-trigger:active{
+  transform: translateY(-50%) scale(0.96);
+}
+
+.wf-dtp-trigger:disabled{
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.wf-dtp-popover{
+  position: fixed;
+  z-index: var(--z-overlay);
+  pointer-events: auto;
+  max-width: calc(100vw - 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--wf-picker-panel-radius, 12px);
+  background: var(--bg-elevated);
+  background-color: var(--bg-elevated);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  font-family: var(--font-ui), system-ui, sans-serif;
+  isolation: isolate;
+  animation: wf-dtp-pop 150ms cubic-bezier(.2,.8,.2,1);
+}
+
+#dtp-root{
+  --surface-2: var(--bg-elevated);
+  --surface-1: var(--bg-surface);
+  --border: var(--border-default);
+  --text-accent: var(--button-primary-bg);
+  max-width: 520px;
+  font-family: var(--font-ui), system-ui, sans-serif;
+}
+
+#dtp-root button{
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.wf-dtp-frame{
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--wf-picker-panel-radius, 12px);
+  background: var(--surface-2);
+  background-color: var(--surface-2);
+}
+
+.wf-dtp-calendar{
+  flex: 1;
+  min-width: 0;
+}
+
+.wf-dtp-header{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+#dtp-view-toggle{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 2px 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#dtp-view-toggle:hover,
+#dtp-view-toggle:focus-visible{
+  color: var(--text-brand);
+  outline: none;
+}
+
+#dtp-month-label,
+#dtp-year-label{
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#dtp-year-label{
+  color: var(--text-accent);
+}
+
+.dtp-inline-icon,
+#dtp-prev span,
+#dtp-next span,
+#dtp-year-prev span,
+#dtp-year-next span,
+#dtp-h-up span,
+#dtp-h-down span,
+#dtp-m-up span,
+#dtp-m-down span{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.wf-dtp-header-actions{
+  display: flex;
+  gap: 2px;
+}
+
+#dtp-prev,
+#dtp-next,
+#dtp-year-prev,
+#dtp-year-next{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--wf-picker-radius, 6px);
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+
+#dtp-year-prev,
+#dtp-year-next{
+  width: 24px;
+  height: 24px;
+}
+
+#dtp-prev:hover,
+#dtp-next:hover,
+#dtp-year-prev:hover,
+#dtp-year-next:hover,
+#dtp-prev:focus-visible,
+#dtp-next:focus-visible,
+#dtp-year-prev:focus-visible,
+#dtp-year-next:focus-visible{
+  border-color: var(--border-brand);
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface-2));
+  outline: none;
+}
+
+#dtp-calendar-view,
+#dtp-yearmonth-view{
+  padding: 10px 12px;
+}
+
+.dtp-view-hidden{
+  display: none;
+}
+
+.dtp-view-visible{
+  display: block;
+}
+
+.dtp-dow-grid,
+.dtp-days-grid{
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.dtp-dow-grid{
+  margin-bottom: 2px;
+}
+
+.dtp-dow{
+  padding: 3px 0;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.dtp-day{
+  position: relative;
+  display: flex;
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--wf-picker-radius, 6px);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.dtp-day:hover:not(:disabled),
+.dtp-day:focus-visible:not(:disabled){
+  background: var(--surface-1);
+  outline: none;
+}
+
+.dtp-day:disabled{
+  color: var(--text-muted);
+  cursor: default;
+  opacity: 0.4;
+}
+
+.dtp-day.dtp-outside{
+  color: var(--text-muted);
+}
+
+.dtp-day.dtp-today::after{
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-accent);
+  transform: translateX(-50%);
+}
+
+.dtp-day.dtp-selected{
+  background: var(--text-accent);
+  color: var(--text-on-brand);
+  font-weight: 800;
+}
+
+.dtp-day.dtp-selected::after{
+  background: var(--text-on-brand);
+}
+
+.dtp-year-pager{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+#dtp-year-range{
+  min-width: 80px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#dtp-year-grid,
+#dtp-month-grid{
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+#dtp-year-grid{
+  margin-bottom: 10px;
+}
+
+.dtp-cell{
+  border: none;
+  border-radius: var(--wf-picker-radius, 6px);
+  background: transparent;
+  color: var(--text-primary);
+  padding: 7px 4px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.dtp-cell:hover:not(:disabled),
+.dtp-cell:focus-visible:not(:disabled){
+  background: var(--surface-1);
+  outline: none;
+}
+
+.dtp-cell.dtp-active{
+  background: var(--text-accent);
+  color: var(--text-on-brand);
+  font-weight: 800;
+}
+
+.dtp-cell:disabled{
+  color: var(--text-muted);
+  cursor: default;
+  opacity: 0.4;
+}
+
+.wf-dtp-time{
+  display: flex;
+  width: 112px;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+}
+
+.wf-dtp-time-title{
+  border-bottom: 1px solid var(--border);
+  padding: 10px 0 6px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.wf-dtp-time-block{
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.wf-dtp-time-block--minute{
+  border-top: 1px solid var(--border);
+}
+
+#dtp-h-up,
+#dtp-h-down,
+#dtp-m-up,
+#dtp-m-down{
+  display: flex;
+  width: 28px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--wf-picker-radius, 6px);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  padding: 0;
+}
+
+#dtp-h-up:hover,
+#dtp-h-down:hover,
+#dtp-m-up:hover,
+#dtp-m-down:hover,
+#dtp-h-up:focus-visible,
+#dtp-h-down:focus-visible,
+#dtp-m-up:focus-visible,
+#dtp-m-down:focus-visible{
+  border-color: var(--border-brand);
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface-2));
+  outline: none;
+}
+
+#dtp-hh,
+#dtp-mm{
+  width: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--wf-picker-radius, 6px);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  padding: 6px 2px;
+  text-align: center;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+#dtp-hh:focus,
+#dtp-mm:focus{
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent) 28%, transparent);
+}
+
+.wf-dtp-ampm{
+  display: flex;
+  border-top: 1px solid var(--border);
+}
+
+#dtp-am,
+#dtp-pm{
+  flex: 1;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 8px 0;
+  font-size: 11px;
+  font-weight: 850;
+}
+
+#dtp-pm{
+  border-left: 1px solid var(--border);
+}
+
+#dtp-am:hover,
+#dtp-pm:hover,
+#dtp-am:focus-visible,
+#dtp-pm:focus-visible{
+  background: var(--surface-1);
+  outline: none;
+}
+
+#dtp-am.dtp-active,
+#dtp-pm.dtp-active{
+  background: var(--text-accent);
+  color: var(--text-on-brand);
+}
+
+#dtp-summary{
+  margin: 8px 2px 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@keyframes wf-dtp-pop{
+  from{
+    transform: translateY(-4px) scale(0.985);
+  }
+  to{
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 560px){
+  .wf-dtp-frame{
+    display: grid;
+  }
+
+  .wf-dtp-time{
+    width: auto;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+
+  .wf-dtp-time-block{
+    min-height: 96px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce){
+  .wf-dtp-popover,
+  .wf-dtp-trigger,
+  .dtp-day,
+  .dtp-cell,
+  #dtp-prev,
+  #dtp-next,
+  #dtp-year-prev,
+  #dtp-year-next,
+  #dtp-h-up,
+  #dtp-h-down,
+  #dtp-m-up,
+  #dtp-m-down,
+  #dtp-am,
+  #dtp-pm{
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* r53 (QF-4025): the phone bottom sheet. Full width, the whole month at once, no inner scroll. */
+.wf-dtp-popover.wf-dtp-popover--sheet{
+  border-radius: 16px 16px 0 0;
+  border-left-width: 0;
+  border-right-width: 0;
+  border-bottom-width: 0;
+  overflow: visible;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

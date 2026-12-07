@@ -1,0 +1,1009 @@
+{
+  "schema_version": 1,
+  "sources": [
+    "repository_fixture_or_generated_legal_fixture",
+    "repository_generated_release_candidate_fixture"
+  ],
+  "entries": [
+    {
+      "id": "fixture-00001",
+      "path": "files/00001-attach_annot.pdf",
+      "source_path": "crates/engine/tests/fixtures/attach_annot.pdf",
+      "sha256": "63a35d584549b0ef853bf908c42a603026d52a54c5d6709e4642720ba50ca458",
+      "bytes": 1231,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00002",
+      "path": "files/00002-attach_nametree.pdf",
+      "source_path": "crates/engine/tests/fixtures/attach_nametree.pdf",
+      "sha256": "c410599e674640dacf9d125ec7932406ef6e0933b7d350adade96f73b4690700",
+      "bytes": 742,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00003",
+      "path": "files/00003-attach_none.pdf",
+      "source_path": "crates/engine/tests/fixtures/attach_none.pdf",
+      "sha256": "25f02f1056c027c58f73804db4b9d95cce80a88c59b9db9eb1b4ba2781cea2db",
+      "bytes": 335,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00004",
+      "path": "files/00004-attach_traversal.pdf",
+      "source_path": "crates/engine/tests/fixtures/attach_traversal.pdf",
+      "sha256": "6b287e733cd8af2d58395ae8078bf7a899663e99c01b50e2509ebcfb8953b36a",
+      "bytes": 681,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00005",
+      "path": "files/00005-basicapi.pdf",
+      "source_path": "crates/engine/tests/fixtures/basicapi.pdf",
+      "sha256": "925853d98d67d5dae7473c635f932958e1695ce1029d23b2ecd2531cb65f1f14",
+      "bytes": 105779,
+      "pages": null,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00006",
+      "path": "files/00006-flate.pdf",
+      "source_path": "crates/engine/tests/fixtures/flate.pdf",
+      "sha256": "5f02fb726eb376e7462056f6c30266e4d4e68d59c541564e6449bc85a47570e2",
+      "bytes": 539,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00007",
+      "path": "files/00007-form_160f.pdf",
+      "source_path": "crates/engine/tests/fixtures/form_160f.pdf",
+      "sha256": "f41f0818365ffd14ca4e55c0556355193bd76632b970d60cc2dec554cac6f379",
+      "bytes": 328400,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00008",
+      "path": "files/00008-image_only.pdf",
+      "source_path": "crates/engine/tests/fixtures/image_only.pdf",
+      "sha256": "3db9f6bd77f5235febb49923b8c7e1bfdb075c20b59e566696f3237278dacc45",
+      "bytes": 652,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00009",
+      "path": "files/00009-minimal.pdf",
+      "source_path": "crates/engine/tests/fixtures/minimal.pdf",
+      "sha256": "0d61e0b767be23e9078d6fb01789d9a250aeb0c33adea695c060e5f96f738fc0",
+      "bytes": 448,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00010",
+      "path": "files/00010-multi_stream.pdf",
+      "source_path": "crates/engine/tests/fixtures/multi_stream.pdf",
+      "sha256": "36f47e0c9c7af6572dfbe97476fa52632e1771d651a06cda078707a3ecdbe1b5",
+      "bytes": 722,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00011",
+      "path": "files/00011-sig_aia_bad_key_usage.pdf",
+      "source_path": "crates/engine/tests/fixtures/sig_aia_bad_key_usage.pdf",
+      "sha256": "a542dd14c749927de0b4a2ff44b92b31385bf9f591dc11485daa07431f2b3692",
+      "bytes": 6565,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00012",
+      "path": "files/00012-sig_aia_indirect_leaf_only.pdf",
+      "source_path": "crates/engine/tests/fixtures/sig_aia_indirect_leaf_only.pdf",
+      "sha256": "d0abbef0f5e8dbeffc62f64f37329a3bd0ac3046916949109fd08b9cf6aa5bd5",
+      "bytes": 7010,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00013",
+      "path": "files/00013-sig_aia_leaf_only.pdf",
+      "source_path": "crates/engine/tests/fixtures/sig_aia_leaf_only.pdf",
+      "sha256": "ddde990c69b54a8d87c7039c96364ab196cc336f79a4cd898be02f5ebe1195b7",
+      "bytes": 7016,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00014",
+      "path": "files/00014-sig_ecdsa_p256.pdf",
+      "source_path": "crates/engine/tests/fixtures/sig_ecdsa_p256.pdf",
+      "sha256": "4bfb252d28451ea12b4062949ed3558962608ad8d9b0ea20e69185c4f2570a47",
+      "bytes": 5308,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00015",
+      "path": "files/00015-sig_pades_b_ecdsa_p256.pdf",
+      "source_path": "crates/engine/tests/fixtures/sig_pades_b_ecdsa_p256.pdf",
+      "sha256": "8173d006f38a8e6db27916ffc7eb10d54fe7405ee34d8104f1602edc27251041",
+      "bytes": 5162,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00016",
+      "path": "files/00016-sig_two.pdf",
+      "source_path": "crates/engine/tests/fixtures/sig_two.pdf",
+      "sha256": "d2b305da51d09535fc63823e4a8c9d499ff3ea8a89fbb344530f4c3f4c8deda0",
+      "bytes": 11515,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00017",
+      "path": "files/00017-sig_valid.pdf",
+      "source_path": "crates/engine/tests/fixtures/sig_valid.pdf",
+      "sha256": "12c5d2e125ec68be860d4931457fbdabfcd3272b301f3028a60405dfb7d4bf94",
+      "bytes": 6017,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00018",
+      "path": "files/00018-tracemonkey.pdf",
+      "source_path": "crates/engine/tests/fixtures/tracemonkey.pdf",
+      "sha256": "3662ff519e485810520552bf301d8c3b2b917fd2f83303f4965d7abed367e113",
+      "bytes": 1016315,
+      "pages": 14,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00019",
+      "path": "files/00019-figure.pdf",
+      "source_path": "extraction-benchmark/corpus/figure.pdf",
+      "sha256": "3300f3ceb9f43723180ef37b1aac374578921df1287d3a5001c6c6ba0c5685b8",
+      "bytes": 1790,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00020",
+      "path": "files/00020-invoice.pdf",
+      "source_path": "extraction-benchmark/corpus/invoice.pdf",
+      "sha256": "2562499b9605b9fa14fabdd3732e3dc93e0f67536c8f0914dfd44cf50012403c",
+      "bytes": 1873,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00021",
+      "path": "files/00021-invoice_scanned.pdf",
+      "source_path": "extraction-benchmark/corpus/invoice_scanned.pdf",
+      "sha256": "53d4cb0914949e0359166b31b906eed295142d38788c7398926eb3106762a47f",
+      "bytes": 75427,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00022",
+      "path": "files/00022-paper.pdf",
+      "source_path": "extraction-benchmark/corpus/paper.pdf",
+      "sha256": "84e34a6cae67ffd14df90af38e514b54824308924ef5a822328300b43813d811",
+      "bytes": 1884,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00023",
+      "path": "files/00023-paper_scanned.pdf",
+      "source_path": "extraction-benchmark/corpus/paper_scanned.pdf",
+      "sha256": "d181bab5189a77ed973e0440d4e26411b0ef305b98ed1504f7814c38d8d0c26d",
+      "bytes": 83514,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00024",
+      "path": "files/00024-receipt.pdf",
+      "source_path": "extraction-benchmark/corpus/receipt.pdf",
+      "sha256": "aa2cfdd07d2d016541cc8f35bf628bf662eec852cf516ee17cefa6ab25515d29",
+      "bytes": 1652,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00025",
+      "path": "files/00025-report_multicol.pdf",
+      "source_path": "extraction-benchmark/corpus/report_multicol.pdf",
+      "sha256": "b3deefc9536069809bd1fb5efcb824dc3a1225ca9346d4d29add38d28956d489",
+      "bytes": 1708,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00026",
+      "path": "files/00026-tables.pdf",
+      "source_path": "extraction-benchmark/corpus/tables.pdf",
+      "sha256": "c5909c3c2da8f8f3d389ac4104f4ded3fc9c45056301cd08462a8e3fa4ddcca5",
+      "bytes": 1680,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00027",
+      "path": "files/00027-tables_scanned.pdf",
+      "source_path": "extraction-benchmark/corpus/tables_scanned.pdf",
+      "sha256": "21d0b252c077fe0ca015541caad722ac5aeafab6cc1fd950562088a0a757b0fe",
+      "bytes": 31599,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00028",
+      "path": "files/00028-generated_120_pages.pdf",
+      "source_path": "tests/corpus/pdfs/generated/generated_120_pages.pdf",
+      "sha256": "9a08b85e2f19bb3dc9ab0656d279f3ad81e8b596e3cbd922921790e61a4b8e9b",
+      "bytes": 63012,
+      "pages": 120,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00029",
+      "path": "files/00029-generated_basic_text.pdf",
+      "source_path": "tests/corpus/pdfs/generated/generated_basic_text.pdf",
+      "sha256": "1baeeb3be2929f6f00464dd5ba1feb5b77b94da404ed5cecab9edebca278bfc2",
+      "bytes": 770,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00030",
+      "path": "files/00030-generated_form_textfield.pdf",
+      "source_path": "tests/corpus/pdfs/generated/generated_form_textfield.pdf",
+      "sha256": "405096f5f160f8c5115e58bc782be84cfaa0f6d1782f2840a21a82d05c1af41b",
+      "bytes": 967,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00031",
+      "path": "files/00031-generated_image_only.pdf",
+      "source_path": "tests/corpus/pdfs/generated/generated_image_only.pdf",
+      "sha256": "2fb76c528304ae7fb730a3e901dad10a4e82a3664edd81f30e4bfe63cc8d317b",
+      "bytes": 802,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00032",
+      "path": "files/00032-generated_rotated_text.pdf",
+      "source_path": "tests/corpus/pdfs/generated/generated_rotated_text.pdf",
+      "sha256": "e31da5cf83877898482208738c9a3b7a32577af41b873339f5662d456f14698a",
+      "bytes": 842,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00033",
+      "path": "files/00033-generated_rtl_placeholder.pdf",
+      "source_path": "tests/corpus/pdfs/generated/generated_rtl_placeholder.pdf",
+      "sha256": "2bc6d80d22d0b62004ad698370f410770ace1cb0ff1362fa821e98b9d1acd455",
+      "bytes": 791,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00034",
+      "path": "files/00034-generated_two_columns.pdf",
+      "source_path": "tests/corpus/pdfs/generated/generated_two_columns.pdf",
+      "sha256": "2c9b4e075248b3952fbbd3eb78f3a88729585a49bb9827bb6ac6b2a55105f91b",
+      "bytes": 2287,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00035",
+      "path": "files/00035-generated_vector_bars.pdf",
+      "source_path": "tests/corpus/pdfs/generated/generated_vector_bars.pdf",
+      "sha256": "c03d4c5e0132a4758355cc1375b6ed961314b262425ca9e29c8e5fd63d9aaf1e",
+      "bytes": 1577,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00036",
+      "path": "files/00036-90ms_rksj_h_sample.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/90ms_rksj_h_sample.pdf",
+      "sha256": "d50ad3b93685e9d6061f5cc9957c49ca232a0dd0771aad71e4a615f87f2674be",
+      "bytes": 1039,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00037",
+      "path": "files/00037-ArabicCIDTrueType.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/ArabicCIDTrueType.pdf",
+      "sha256": "1cad1de912ba29f89a6d8b08bc5b0f84382874ffedab2c8f9e05ef608c265bb1",
+      "bytes": 39370,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00038",
+      "path": "files/00038-IdentityToUnicodeMap_charCodeOf.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/IdentityToUnicodeMap_charCodeOf.pdf",
+      "sha256": "81243ff4cca5f7898688008224247d88534cd03e76ac3cbbdc38f925cfbee18f",
+      "bytes": 651,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00039",
+      "path": "files/00039-SimFang-variant.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/SimFang-variant.pdf",
+      "sha256": "e6c6e3fb472f06a3d812bef23afc026e90b33497408122b61d577e0f7df49418",
+      "bytes": 4108,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00040",
+      "path": "files/00040-TAMReview.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/TAMReview.pdf",
+      "sha256": "a6db6d2f5e4f97e1e28a5919a875a40b89e38d0229b33cc023ca4d353f3ab3ec",
+      "bytes": 674629,
+      "pages": 23,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00041",
+      "path": "files/00041-ThuluthFeatures.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/ThuluthFeatures.pdf",
+      "sha256": "752304c24a50834d111793fc038cafc892c071d04f214072729c41a178c161e7",
+      "bytes": 117677,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00042",
+      "path": "files/00042-XiaoBiaoSong.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/XiaoBiaoSong.pdf",
+      "sha256": "1ea20b84d94b90fa1ccb08bdd2e79e710071e0593fde6d547ab1cd4a3ebc0f88",
+      "bytes": 5652,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00043",
+      "path": "files/00043-acroform_calculation_order.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/acroform_calculation_order.pdf",
+      "sha256": "9081aad78cb6bb1871eb5c51addbe75ce73e4617a3e1fa15aa3da21232b6b755",
+      "bytes": 1041,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00044",
+      "path": "files/00044-annotation-button-widget.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/annotation-button-widget.pdf",
+      "sha256": "f7b1c9c7b2ecb909f6b168cc1b137230076533f977a205472b212b7f0d3a78d7",
+      "bytes": 23785,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00045",
+      "path": "files/00045-annotation-choice-widget.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/annotation-choice-widget.pdf",
+      "sha256": "2fcab2aed82afe9775359c1d166fb7aae77e99d25fe03be177e233d02d572538",
+      "bytes": 91556,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00046",
+      "path": "files/00046-annotation-text-widget.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/annotation-text-widget.pdf",
+      "sha256": "9f091ceb368ad0406094efaa6c50d5033735ee52f383e0973dc53a7467089d7c",
+      "bytes": 93171,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00047",
+      "path": "files/00047-bug1802506.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/bug1802506.pdf",
+      "sha256": "ca87dc30f63c6280a8fc4b6ebf494862b4605d42eef2458595552c76c97cafad",
+      "bytes": 9380,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00048",
+      "path": "files/00048-bug_jpx.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/bug_jpx.pdf",
+      "sha256": "4010d808557a72278368c05518367735ed186cbdd04974b8506275f9ac40f999",
+      "bytes": 5451,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00049",
+      "path": "files/00049-ccitt_EndOfBlock_false.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/ccitt_EndOfBlock_false.pdf",
+      "sha256": "f2289b94e7e3f05f9e37754c399d3f525edf9444fb32c3279959cf64b575fe62",
+      "bytes": 3256,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00050",
+      "path": "files/00050-checkbox_no_appearance.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/checkbox_no_appearance.pdf",
+      "sha256": "31e82e933f4d4664c6ae1c4418cc44efce0c614c10c85c34b515b38e04e08bcd",
+      "bytes": 694,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00051",
+      "path": "files/00051-cidfont_cmap_overflow.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/cidfont_cmap_overflow.pdf",
+      "sha256": "ecb07ca4b3c6a9fd408db07c29c7e4426fb1bd6ee9e2bbdfa4997b65be602c13",
+      "bytes": 94168,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00052",
+      "path": "files/00052-coons-allflags-withfunction.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/coons-allflags-withfunction.pdf",
+      "sha256": "8651b10026886ec8e4dd8cad4b13b966aed6fe27bbcc34f8fe4931f0b0efe1ff",
+      "bytes": 3285,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00053",
+      "path": "files/00053-doc_1_3_pages.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/doc_1_3_pages.pdf",
+      "sha256": "aa14b7d6f0bda78b664420324567cb03d07c1e3b803fb35628a2bd3ce83a0ec4",
+      "bytes": 12091,
+      "pages": 3,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00054",
+      "path": "files/00054-empty_protected.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/empty_protected.pdf",
+      "sha256": "69556af04215faec7da3e93e823c64f1b74679e52fd10379176f0e0462dd4b6c",
+      "bytes": 5605,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00055",
+      "path": "files/00055-encrypted-attachment.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/encrypted-attachment.pdf",
+      "sha256": "0f44da5152adf8cafcd7b0057d840310d78e17d033ee5414da0881b6dcd130ab",
+      "bytes": 2719,
+      "pages": null,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00056",
+      "path": "files/00056-file_pdfjs_form.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/file_pdfjs_form.pdf",
+      "sha256": "808af1e794952475e8af824ad1ee6ac41d6646de122e5ac91975e75b0951c80b",
+      "bytes": 8586,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00057",
+      "path": "files/00057-form_two_pages.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/form_two_pages.pdf",
+      "sha256": "6d7c608d0102fa1e1b3cbc2c3b0a989783e90f84ff1a7fe7cbdb6dc2a1b60fbd",
+      "bytes": 23136,
+      "pages": 2,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00058",
+      "path": "files/00058-freeculture.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/freeculture.pdf",
+      "sha256": "753441c619c529c8d0fc3e7e470f07c9547838fc7229bea8c1dcf854acee03b4",
+      "bytes": 2598727,
+      "pages": 352,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00059",
+      "path": "files/00059-function_based_shading.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/function_based_shading.pdf",
+      "sha256": "21a0d4951f2d45f86d90dd9bac824805b54b2bd2fefe6efad763d227d484ed64",
+      "bytes": 3869,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00060",
+      "path": "files/00060-gradientfill.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/gradientfill.pdf",
+      "sha256": "47df49b25adf1cc4048c3ec2051f1b304535b5d99090bbfb6eaf2f7a45e0bb14",
+      "bytes": 1444,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00061",
+      "path": "files/00061-image-rotated-black-white-ratio.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/image-rotated-black-white-ratio.pdf",
+      "sha256": "dd884a5f5676d5e32cd70590f793238faddedbd6d135918735c0c99b89e28279",
+      "bytes": 1954,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00062",
+      "path": "files/00062-images.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/images.pdf",
+      "sha256": "f7a44ca650d951cfea007440cda297dabbf2cf0c8f77a948a580cc0e99496725",
+      "bytes": 1494439,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00063",
+      "path": "files/00063-images_1bit_grayscale.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/images_1bit_grayscale.pdf",
+      "sha256": "afbed07b9fe25563b2604b81cd7186c91d4356e5428a05322b8b7eae88301e24",
+      "bytes": 4573,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00064",
+      "path": "files/00064-issue13343.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/issue13343.pdf",
+      "sha256": "68f1ca76cc2864dc24402c9b95bec41d5e496a56bb349816242be7f01d6b12da",
+      "bytes": 2323,
+      "pages": 2,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00065",
+      "path": "files/00065-issue14297.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/issue14297.pdf",
+      "sha256": "4041c1e3e2446bd236d536ce88fe5e97b30605f04813e600a00c58bf19e8c89b",
+      "bytes": 242940,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00066",
+      "path": "files/00066-issue15893_reduced.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/issue15893_reduced.pdf",
+      "sha256": "3c2815853e6fe5c34feb76bb14402cbc46bbd484ecd57b672fc03577d0458ee8",
+      "bytes": 1610,
+      "pages": null,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00067",
+      "path": "files/00067-issue18032.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/issue18032.pdf",
+      "sha256": "d6b82f30eb0ad60e5bf1fa64b2df7a4a3f7f0543f0373e27c7a8d313261521d3",
+      "bytes": 103353,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00068",
+      "path": "files/00068-issue20930.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/issue20930.pdf",
+      "sha256": "3a99c5b58d38e5e4c79f279e1a76062cd1b3085201bd9a1a780462c1c1f3705e",
+      "bytes": 141480,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00069",
+      "path": "files/00069-issue5801.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/issue5801.pdf",
+      "sha256": "34db8378a02d89415e6e995e5d3af54405be69a5989f24675071e8838e45b59c",
+      "bytes": 12045,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00070",
+      "path": "files/00070-issue5874.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/issue5874.pdf",
+      "sha256": "12db245aae3febaf5dda2214c2e9f4a489674c92a89fbcd4d7d6a05b14faff3a",
+      "bytes": 214331,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00071",
+      "path": "files/00071-jbig2_symbol_offset.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/jbig2_symbol_offset.pdf",
+      "sha256": "305b71c67829ef0bb8bddab9fa3ee763dcecd173f5fd996740d17212888fa97d",
+      "bytes": 1157,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00072",
+      "path": "files/00072-jp2k-resetprob.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/jp2k-resetprob.pdf",
+      "sha256": "582da92f1cad4fa47639e5df5c29ebba6e4ae432ba5e9283297ee6e5e88d7efa",
+      "bytes": 3251,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00073",
+      "path": "files/00073-knockout_groups_test.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/knockout_groups_test.pdf",
+      "sha256": "8f5e60de3a74b1fbcc28105dd6573205fd2fd4355f8e90b5cb69b7b66c223026",
+      "bytes": 25286,
+      "pages": 3,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00074",
+      "path": "files/00074-mixedfonts.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/mixedfonts.pdf",
+      "sha256": "04f17b84112d8130d75601f8f9c2027481a19df595aacb753ca3f9f3b08b2350",
+      "bytes": 405432,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00075",
+      "path": "files/00075-noembed-eucjp.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/noembed-eucjp.pdf",
+      "sha256": "cadd5b9a27e2de9a11a0cf29b20724cb0f63643387be5e690de35ca35922e45c",
+      "bytes": 1472,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00076",
+      "path": "files/00076-noembed-jis7.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/noembed-jis7.pdf",
+      "sha256": "812493361351a703b3a1c34830115df762024229aac8e41d9a16b8a075761691",
+      "bytes": 15306,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00077",
+      "path": "files/00077-noembed-sjis.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/noembed-sjis.pdf",
+      "sha256": "13fd4811beaf0390d313847e23839db237d1fb65efc839f6d9f534ea52311c95",
+      "bytes": 1472,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00078",
+      "path": "files/00078-openoffice.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/openoffice.pdf",
+      "sha256": "5c9841d641406b074f16087442a62f652057a607364b7aa82f8b4851f7e2acfc",
+      "bytes": 10388,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00079",
+      "path": "files/00079-paragraph_and_link.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/paragraph_and_link.pdf",
+      "sha256": "9cf19511a545dd8f5958a590595747c8a150beff2ef8b52e324e21483ffe2562",
+      "bytes": 45232,
+      "pages": 2,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00080",
+      "path": "files/00080-pdfjs_wikipedia.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/pdfjs_wikipedia.pdf",
+      "sha256": "4a10e1aee6565b5f329f073470cf95410272412510985948dc86399b57d7b4db",
+      "bytes": 207960,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00081",
+      "path": "files/00081-prefilled_f1040.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/prefilled_f1040.pdf",
+      "sha256": "899edb271684d2451337e225268003324a583a7d3429e23efd69f1654adf9bf9",
+      "bytes": 306416,
+      "pages": 2,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00082",
+      "path": "files/00082-print_protection.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/print_protection.pdf",
+      "sha256": "e5497249e49832011090c5d7a757787192af4231fbd82980f87683e4e5e4e3fa",
+      "bytes": 10832,
+      "pages": null,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00083",
+      "path": "files/00083-radial_gradients.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/radial_gradients.pdf",
+      "sha256": "4ff43a6591900d190a5c48dace581028a47f4d9bc8a2ae151e8d5805ead7ddc0",
+      "bytes": 11851,
+      "pages": 5,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00084",
+      "path": "files/00084-scan-bad.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/scan-bad.pdf",
+      "sha256": "d40f31f182cf254ab134826d379875acacb1f7b48bf1a57bce2e30b38d16628e",
+      "bytes": 29832,
+      "pages": null,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00085",
+      "path": "files/00085-secHandler.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/secHandler.pdf",
+      "sha256": "ae133ad139e2b6fad8f2a74b035779b41c0a008d519503ac48eb70ae61b0609c",
+      "bytes": 7801,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00086",
+      "path": "files/00086-smask_alpha_oob.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/smask_alpha_oob.pdf",
+      "sha256": "38472de8c3e42b94859deae76931fa232b85ba7b86f23d18ccaadb907d697832",
+      "bytes": 1031,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00087",
+      "path": "files/00087-smaskdim.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/smaskdim.pdf",
+      "sha256": "e03b8359f8b64e1a18a795aa9376bc98d98dca89a828ec20c49a4ac2f36a3d82",
+      "bytes": 29745,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00088",
+      "path": "files/00088-tensor-allflags-withfunction.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/tensor-allflags-withfunction.pdf",
+      "sha256": "d0167f51046dc315aeb6be6c48ae874c776f532cbc1b8f4d64efd6ad1215f480",
+      "bytes": 3381,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00089",
+      "path": "files/00089-textfields.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/textfields.pdf",
+      "sha256": "f05e613732fbd3013578322e84a83925e98ffe522d2868a1f41485deb5855788",
+      "bytes": 8854,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00090",
+      "path": "files/00090-three_pages_with_number.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/three_pages_with_number.pdf",
+      "sha256": "94db0a3fc8e8ead772baa165cd4378bb0d9c7191056ebcf77ab45b4f56fc70a4",
+      "bytes": 25798,
+      "pages": 3,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00091",
+      "path": "files/00091-tiling_patterns_variations.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/tiling_patterns_variations.pdf",
+      "sha256": "2b7b9cccccef7407c18690cf4f007a04fc8a013b868738d025a71113a4700350",
+      "bytes": 2326,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00092",
+      "path": "files/00092-transparent.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/transparent.pdf",
+      "sha256": "5cc2708008e30acdf87f1a7fcebc1edf6b8497beeb29d94c56bc63c9b2742bba",
+      "bytes": 56597,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00093",
+      "path": "files/00093-two_paragraphs.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/two_paragraphs.pdf",
+      "sha256": "59a5e21f0bafb2e908ea3555fbb32b54a2ec972e99a01031ca17daddca5b62de",
+      "bytes": 25142,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00094",
+      "path": "files/00094-vertical.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/vertical.pdf",
+      "sha256": "514511143db12309893fb69cdf98c76f2361c20da394f79fdff2c119ed7a4393",
+      "bytes": 6905,
+      "pages": 3,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "fixture-00095",
+      "path": "files/00095-xobject-image.pdf",
+      "source_path": "tests/corpus/pdfs/pdfjs/xobject-image.pdf",
+      "sha256": "9bd4a6f17bac7b6d218ae0f8d28ea80f7025948499fa3686e46d6950cac6ab9a",
+      "bytes": 1462,
+      "pages": 1,
+      "provenance": "repository_fixture_or_generated_legal_fixture",
+      "license_basis": "repository-owned MIT fixture or test artifact"
+    },
+    {
+      "id": "generated-001",
+      "path": "files/generated-001-latin.pdf",
+      "source_path": null,
+      "sha256": "8d106d2813b72525c969cf62638b7294f7aff90907953b9c293a3705c81ab475",
+      "bytes": 616,
+      "pages": 1,
+      "provenance": "repository_generated_release_candidate_fixture",
+      "license_basis": "generated by Wellfriend benchmark harness"
+    },
+    {
+      "id": "generated-002",
+      "path": "files/generated-002-long-paragraph.pdf",
+      "source_path": null,
+      "sha256": "3630509475ed09d088e9a506c8c570e49af0a6aed3eadf8dc5be11c3550a120d",
+      "bytes": 1018,
+      "pages": 2,
+      "provenance": "repository_generated_release_candidate_fixture",
+      "license_basis": "generated by Wellfriend benchmark harness"
+    },
+    {
+      "id": "generated-003",
+      "path": "files/generated-003-multi-page.pdf",
+      "source_path": null,
+      "sha256": "60306a190cafa747bc2daab2f39c51d9bc2e9f00da85bdd3e678efa4299697f4",
+      "bytes": 2196,
+      "pages": 5,
+      "provenance": "repository_generated_release_candidate_fixture",
+      "license_basis": "generated by Wellfriend benchmark harness"
+    },
+    {
+      "id": "generated-004",
+      "path": "files/generated-004-forms-placeholder.pdf",
+      "source_path": null,
+      "sha256": "516126664b775d50309c8eca33c20985ee3957ebe27ed934ffb633578ffd88a9",
+      "bytes": 628,
+      "pages": 1,
+      "provenance": "repository_generated_release_candidate_fixture",
+      "license_basis": "generated by Wellfriend benchmark harness"
+    },
+    {
+      "id": "generated-005",
+      "path": "files/generated-005-table-like.pdf",
+      "source_path": null,
+      "sha256": "3e2bc060a94dfb7e0f6684a865a5674655cf93fd637e0cd7f91d8b4d16b02f41",
+      "bytes": 1010,
+      "pages": 2,
+      "provenance": "repository_generated_release_candidate_fixture",
+      "license_basis": "generated by Wellfriend benchmark harness"
+    }
+  ]
+}

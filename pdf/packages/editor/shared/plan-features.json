@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "description": "The one list of plan features (QF-9271). The Rust gates (wf-foundation plan_features), the Pricing rows, the Billing docs and the Admin plan matrix all read this file. Gates apply when something is created or published, never to work already sent or running. Entries with live false are not built yet and appear only in the Admin matrix as Planned.",
+  "tiers": ["FREE", "D1", "D2", "D3"],
+  "tierLabels": {
+    "FREE": "Free",
+    "D1": "Developer D1",
+    "D2": "Developer D2",
+    "D3": "Developer D3",
+    "TEAM": "Team"
+  },
+  "billingHref": "/dashboard/billing/subscription",
+  "analyticsWindowDays": {
+    "FREE": 90,
+    "D1": 365,
+    "D2": 365,
+    "D3": 365,
+    "TEAM": 365
+  },
+  "features": [
+    {
+      "id": "advanced_esignature",
+      "label": "Advanced e-signatures",
+      "description": "Send envelopes at the advanced e-signature level, with a second factor for every signer.",
+      "minTier": "D2",
+      "team": true,
+      "scope": "account",
+      "live": true,
+      "upgradeMessage": "Advanced e-signatures are part of {tier} and above. Choose a plan in Billing."
+    },
+    {
+      "id": "organisation_seal",
+      "label": "Organisation seal",
+      "description": "Turn on your organisation's advanced electronic seal for sealed envelopes.",
+      "minTier": "D3",
+      "team": true,
+      "scope": "organisation",
+      "live": true,
+      "upgradeMessage": "The organisation seal is part of {tier} and the Team plan. Choose a plan in Billing."
+    },
+    {
+      "id": "workflow_branching",
+      "label": "Branch and approval workflows",
+      "description": "Publish workflows with branch, parallel and approval steps.",
+      "minTier": "D2",
+      "team": true,
+      "scope": "account",
+      "live": true,
+      "upgradeMessage": "Publishing workflows with branch, parallel or approval steps is part of {tier} and above. Choose a plan in Billing."
+    },
+    {
+      "id": "analytics_history",
+      "label": "Analytics history",
+      "description": "How far back link, room, portal and document analytics reach. Older records are kept and come back into view on a plan with a longer history.",
+      "kind": "window",
+      "minTier": "FREE",
+      "team": true,
+      "scope": "account",
+      "live": true
+    },
+    {
+      "id": "branding_removal",
+      "label": "Wellfriend mark removal",
+      "description": "Your secure link and signing pages show your document without the Wellfriend mark. Certificates, audit trails and verification pages keep it.",
+      "minTier": "D1",
+      "team": true,
+      "scope": "account",
+      "live": true,
+      "upgradeMessage": "Hiding the Wellfriend mark is part of {tier} and above. Choose a plan in Billing."
+    },
+    {
+      "id": "personal_audit_export",
+      "label": "Personal activity export",
+      "description": "Download your own account's activity as CSV or JSON for a date range.",
+      "minTier": "D2",
+      "team": false,
+      "scope": "account",
+      "live": true,
+      "upgradeMessage": "Exporting your account activity is part of {tier} and above. Choose a plan in Billing."
+    },
+    {
+      "id": "custom_domains",
+      "label": "Custom domains",
+      "description": "Serve share and signing pages on your own domain.",
+      "minTier": null,
+      "team": false,
+      "scope": "organisation",
+      "live": false,
+      "note": "Not built; listed so the matrix shows what is planned."
+    },
+    {
+      "id": "single_sign_on",
+      "label": "Single sign-on",
+      "description": "Sign in through your organisation's identity provider.",
+      "minTier": null,
+      "team": false,
+      "scope": "organisation",
+      "live": false,
+      "note": "Not built; listed so the matrix shows what is planned."
+    }
+  ]
+}

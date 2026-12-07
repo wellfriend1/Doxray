@@ -1,0 +1,11 @@
+{
+  "id": "msg_01FixtureTruncated",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-haiku-5-5",
+  "content": [{"type": "text", "text": "# ACME Ltd\n\nInvoice INV-001\n\n| Item | Qty |\n|---|---|\n| Widg"}],
+  "stop_reason": "max_tokens",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {"input_tokens": 2950, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 4000}
+}

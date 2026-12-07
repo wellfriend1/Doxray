@@ -1,0 +1,157 @@
+[package]
+name = "wellfriendpdf-engine"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT"
+description = "Pure-Rust PDF parsing, rendering, authoring, editing, compliance, and signing engine."
+repository = "https://github.com/demisuga01-lab/wellfriendpdf"
+documentation = "https://docs.rs/wellfriendpdf-engine"
+homepage = "https://github.com/demisuga01-lab/wellfriendpdf"
+keywords = ["pdf", "parser", "rendering", "documents", "signatures"]
+categories = ["parser-implementations", "rendering", "text-processing"]
+include = ["src/**/*", "examples/**/*", "fonts/*.ttf", "fonts/*.cff", "fonts/LICENSE-*.txt", "fonts/README.md", "licenses/*.txt"]
+
+[dependencies]
+aes = "0.8"
+aes-kw = "0.3.1"
+aes-gcm = "0.10"
+cbc = "0.1"
+hmac = "0.12"
+hkdf = "0.12"
+sha2 = { version = "0.10", features = ["oid"] }
+flate2 = { version = "1", features = ["zlib-rs"] }
+getrandom = "0.2"
+tempfile = "3"
+hayro-ccitt = "0.3"
+hayro-jbig2 = { version = "0.3", default-features = false, features = ["std"] }
+hayro-jpeg2000 = { version = "0.3", default-features = false, features = ["std"] }
+image-webp = "0.2"
+jpeg-decoder = "0.3"
+jpeg-encoder = "0.6"
+log = "0.4"
+# Pinned curve-preserving CFF contour normalization; no external executable.
+kurbo = "=0.13.1"
+linesweeper = { version = "=0.4.0", default-features = false }
+md-5 = "0.10"
+png = "0.17"
+# The direct PNG writer (images::raster) uses the same compressor and CRC as png.
+fdeflate = "0.3"
+crc32fast = "1"
+qcms = { version = "0.3", default-features = true }
+wellfriendpdf-render-simd = { path = "../render-simd" }
+lcms2 = { version = "6.1.1", optional = true, default-features = true }
+rayon = "1"
+# Joining-context synopsis mirrors this version's state machine and property table.
+rustybuzz = "=0.20.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+# Match Rustybuzz's parser and its per-axis avar / phantom-metric fixes.
+ttf-parser = "=0.25.1"
+# TrueType bytecode interpreter for "tricky" fonts (MingLiU, DFKai-SB...) whose
+# glyphs only assemble when hinted; same version subsetter already pulls in.
+skrifa = "=0.42.1"
+unicode-bidi = "0.3"
+unicode-script = "0.5"
+unicode-segmentation = "1.12"
+# NFKC search normalisation (also in the tree via stringprep); MIT OR Apache-2.0.
+unicode-normalization = "0.1.24"
+unicode-linebreak = "0.1.5"
+unicode-properties = { version = "=0.1.4", default-features = false, features = ["general-category"] }
+cassowary = "0.3.0"
+# text reflow uses only the auditable en-US and Spanish dictionaries from this
+# package.  The provider code is dual-permissive; text reflow records the
+# separate pattern provenance at runtime instead of guessing unsupported
+# languages with English rules.
+hyphenation = { version = "0.8.4", default-features = false, features = ["embed_all"] }
+url = "2.5"
+wide = "1.6"
+cms = { version = "0.2", features = ["builder"] }
+x509-cert = "0.2"
+pkix-path = { version = "0.3.2", features = ["rustcrypto", "std"] }
+pkix-path-builder = { version = "0.3.2", features = ["std"] }
+pkix-revocation = { version = "0.3.3", features = ["crl", "ocsp"] }
+x509-ocsp = { version = "0.2.1", features = ["builder", "std"] }
+rsa = { version = "0.9", features = ["sha2"] }
+p256 = { version = "0.13", features = ["ecdsa"] }
+p384 = { version = "0.13", features = ["ecdsa"] }
+pkcs8 = { version = "0.10", features = ["encryption", "pem"] }
+sha1 = { version = "0.10", features = ["oid"] }
+const-oid = "0.9"
+der = { version = "0.7", features = ["oid"] }
+spki = "0.7"
+subtle = "2"
+zeroize = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+zopfli = { version = "0.8.3", default-features = false, features = ["std", "zlib"] }
+# XMP metadata merge (edit-metadata) and EPUB package/XHTML writing (MIT).
+quick-xml = "=0.42.0"
+# Rust-native text/Markdown/CSV/JSON/SVG to PDF conversions (all MIT and/or
+# Apache-2.0; csv is Unlicense OR MIT). SVG stays vector through svg2pdf and
+# shares rustybuzz/ttf-parser with the authoring stack (usvg is used through
+# svg2pdf's re-export); nothing is fetched.
+pulldown-cmark = { version = "=0.13.4", default-features = false }
+csv = "=1.4.0"
+svg2pdf = { version = "=0.13.0", default-features = false, features = ["text", "image"] }
+pdf-writer = "=0.12.1"
+# PDF/A conversion font embedding: glyph subsetting for substituted fonts
+# (MIT OR Apache-2.0). Same version svg2pdf already resolves.
+subsetter = { version = "=0.2.6", default-features = false }
+# XFA barcode fields: QR Code and Data Matrix symbol encoders (both
+# MIT OR Apache-2.0, no default features / no image dependencies).
+qrcode = { version = "=0.14.1", default-features = false }
+datamatrix = { version = "=0.3.3", default-features = false }
+
+# The SHA-2 assembly backend does not build with the MSVC toolchain; enable it
+# only on non-Windows targets so Linux/macOS keep the accelerated path.
+[target.'cfg(not(windows))'.dependencies]
+sha2 = { version = "0.10", features = ["asm", "oid"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+p12 = "0.6.3"
+# PDF/A conversion: optional system-font lookup for exact/coverage font
+# substitution (MIT). Same version usvg already resolves.
+fontdb = { version = "=0.23.0", default-features = false, features = ["std", "fs", "memmap", "fontconfig"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+# XFA form JavaScript (initialize/calculate/ready events) on a pure-Rust
+# engine; MIT OR Unlicense. No host bindings (network, files, timers) are
+# installed: scripts only see the XFA scripting object model.
+boa_engine = { version = "=0.22.0", default-features = false, features = ["annex-b"], optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+
+[features]
+default = ["parse", "render", "structural", "xfa-js"]
+full = ["parse", "extract", "render", "create", "edit", "structural", "sign", "pdfa", "ocr"]
+parse = []
+extract = ["parse"]
+render = ["parse"]
+create = []
+edit = ["create", "structural"]
+structural = []
+sign = []
+pdfa = []
+ocr = []
+# Codec Boundary native/C codec boundary guard. This compiles no native dependency by
+# itself; it only allows future explicitly-registered native backend metadata to
+# report as compiled. Defaults remain pure Rust.
+native-codecs = []
+# Native CMM Backend native CMM boundary. Off by default: when enabled, ICCBased
+# Gray/RGB/CMYK preview transforms can use the safe Rust `lcms2` wrapper around
+# LittleCMS/lcms2. Default, WASM, and package builds keep the qcms fallback path.
+native-cmm-lcms2 = ["dep:lcms2"]
+# Exposes internal parse/decode entry points (stream filters, etc.) as a
+# stable `pub` surface for the out-of-tree `fuzz/` workspace member. Off by
+# default so the normal build keeps these implementation details private;
+# enabled only when building fuzz targets.
+fuzzing = []
+# JavaScript for XFA form scripts (boa); FormCalc is always available.
+# Without it (and on wasm32) JavaScript scripts are skipped and reported.
+xfa-js = ["dep:boa_engine"]
+
+[dev-dependencies]
+env_logger = "0.11"
+proptest = "1"
+resvg = { version = "0.47.0", default-features = false, features = ["text", "raster-images"] }

@@ -1,0 +1,10 @@
+{
+  "description": "OCR credit examples (owner decision, Mark 2). Every runtime that prices OCR (Go metering, the TypeScript credit costs, the Python worker estimate) asserts these values against shared/pricing/credit-prices.json ocr.",
+  "examples": [
+    { "pages": 1, "credits": 5 },
+    { "pages": 15, "credits": 5 },
+    { "pages": 16, "credits": 9 },
+    { "pages": 20, "credits": 23 },
+    { "pages": 100, "credits": 303 }
+  ]
+}

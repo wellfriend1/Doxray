@@ -1,0 +1,350 @@
+[package]
+name = "wellfriendpdf-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+# This crate is intentionally NOT a member of the root workspace (the root
+# `Cargo.toml` lists only engine/server/cli). cargo-fuzz needs nightly +
+# libFuzzer and pulls in `libfuzzer-sys`; keeping it out of the workspace
+# means `cargo build`/`cargo test` on stable never sees it and stays green.
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+serde_json = "1"
+
+[dependencies.wellfriendpdf-engine]
+path = "../crates/engine"
+# Exposes the internal decoder entry points (fuzz_decode_filter, etc.).
+features = ["fuzzing"]
+
+# Fuzz targets are built in release with debug assertions + overflow checks on
+# so integer-overflow panics and debug_assert! fire during fuzzing.
+[profile.release]
+debug = 1
+debug-assertions = true
+overflow-checks = true
+
+# Low-memory dev profile for cargo-fuzz `-D`/`--dev` builds. The engine is a
+# single monolithic crate whose non-optional dependency graph (reqwest/tokio,
+# image codecs, rustybuzz, CMS/PKIX) makes an ASan + SanitizerCoverage build
+# blow past a 4 GiB compile cap when LLVM keeps full debug info in few codegen
+# units. Splitting into many small codegen units and dropping debug info keeps
+# per-unit LLVM peak memory well under the cap while preserving coverage
+# instrumentation (proven on Windows/MSVC under a 4096 MiB Job Object cap; see
+# docs/pades_ltv_fuzz_cargo_fuzz_root_cause.md). Keeps debug-assertions/overflow
+# checks on so panics still fire. This block only affects the out-of-workspace
+# fuzz crate's `--dev` builds; it does not touch the workspace or the release
+# fuzz profile the Linux CI gate uses.
+[profile.dev]
+debug = 0
+incremental = false
+codegen-units = 256
+debug-assertions = true
+overflow-checks = true
+
+[[bin]]
+name = "parse_pdf"
+path = "fuzz_targets/parse_pdf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "filters"
+path = "fuzz_targets/filters.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "predictor"
+path = "fuzz_targets/predictor.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "content_tokenizer"
+path = "fuzz_targets/content_tokenizer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "image_decoders"
+path = "fuzz_targets/image_decoders.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fonts"
+path = "fuzz_targets/fonts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "font_mapping"
+path = "fuzz_targets/font_mapping.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cmap"
+path = "fuzz_targets/cmap.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "crypto"
+path = "fuzz_targets/crypto.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "functions"
+path = "fuzz_targets/functions.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "writer"
+path = "fuzz_targets/writer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cos_object"
+path = "fuzz_targets/cos_object.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parser_report"
+path = "fuzz_targets/parser_report.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "color_report"
+path = "fuzz_targets/color_report.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xref_stream"
+path = "fuzz_targets/xref_stream.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "object_stream"
+path = "fuzz_targets/object_stream.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "document_rewrite"
+path = "fuzz_targets/document_rewrite.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "linearize"
+path = "fuzz_targets/linearize.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pdfa"
+path = "fuzz_targets/pdfa.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "editing"
+path = "fuzz_targets/editing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "signature_validation"
+path = "fuzz_targets/signature_validation.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "signature_evidence"
+path = "fuzz_targets/signature_evidence.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "timestamp_token"
+path = "fuzz_targets/timestamp_token.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "signature_preserving_edit_plan"
+path = "fuzz_targets/signature_preserving_edit_plan.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "structured_pdf"
+path = "fuzz_targets/structured_pdf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "display_list"
+path = "fuzz_targets/display_list.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decode_scanner"
+path = "fuzz_targets/decode_scanner.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "renderer_renderer_fuzz_cmm"
+path = "fuzz_targets/renderer_renderer_fuzz_cmm.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "incremental_signing_plan"
+path = "fuzz_targets/incremental_signing_plan.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cms_insertion_boundary"
+path = "fuzz_targets/cms_insertion_boundary.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "external_signer_response"
+path = "fuzz_targets/external_signer_response.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pdfua_structure"
+path = "fuzz_targets/pdfua_structure.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pdfx_prepress"
+path = "fuzz_targets/pdfx_prepress.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cross_profile_standards"
+path = "fuzz_targets/cross_profile_standards.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "standards_xmp_identifier"
+path = "fuzz_targets/standards_xmp_identifier.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mdp_permission_parser"
+path = "fuzz_targets/mdp_permission_parser.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "post_signature_modification"
+path = "fuzz_targets/post_signature_modification.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "source_editing_operator_edit"
+path = "fuzz_targets/source_editing_operator_edit.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "editing_transactions_scene_fonts"
+path = "fuzz_targets/editing_transactions_scene_fonts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text_reflow_reflow"
+path = "fuzz_targets/text_reflow_reflow.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text_reflow_semantic_graph"
+path = "fuzz_targets/text_reflow_semantic_graph.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text_reflow_transaction"
+path = "fuzz_targets/text_reflow_transaction.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text_reflow_reports"
+path = "fuzz_targets/text_reflow_reports.rs"
+test = false
+doc = false
+bench = false

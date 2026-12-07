@@ -1,0 +1,4 @@
+{
+  "candidates": [{"finishReason": "SAFETY", "index": 0, "safetyRatings": [{"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "probability": "HIGH"}]}],
+  "usageMetadata": {"promptTokenCount": 1300, "totalTokenCount": 1300}
+}

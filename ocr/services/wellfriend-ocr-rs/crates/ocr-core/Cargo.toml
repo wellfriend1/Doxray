@@ -1,0 +1,20 @@
+[package]
+name = "ocr-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "UNLICENSED"
+publish = false
+description = "Canonical OCR document model and geometry shared by the engine and the wf-ocr API."
+
+# A standalone root, excluded from the engine workspace: the core workspace's
+# wf-ocr depends on this crate, and tooling that follows path dependencies
+# (cargo fmt --all) must reach only this contract, not the engine.
+[workspace]
+
+[dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = { version = "1.0.149", features = ["preserve_order"] }
+thiserror = "2"
+sha2 = "0.10.9"
+hex = "0.4.3"

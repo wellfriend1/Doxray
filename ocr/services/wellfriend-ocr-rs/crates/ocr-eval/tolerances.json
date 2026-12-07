@@ -1,0 +1,86 @@
+{
+  "format": "wellfriend-ocr-eval-tolerances",
+  "version": 1,
+  "description": "Default gate for ocr-eval (docs/ocr/quality.md). Regression tolerances are the allowed worsening against the baseline report, in the metric's own units (0.002 CER = 0.2 percentage points). Floors are the ship targets of docs/ocr/rust-engine-plan.md §1 and docs/ocr/architecture.md §17.2; average pages have no published target and are held to the hard-page targets. The cost budget is private, so cost has a relative regression tolerance here and no absolute floor.",
+  "min_pages": 1,
+  "regression": {
+    "missing_predictions": 0,
+    "failed_pages": 0,
+    "cer_micro": 0.002,
+    "cer_macro": 0.003,
+    "wer_micro": 0.005,
+    "wer_macro": 0.007,
+    "word_box_recall": 0.01,
+    "word_box_precision": 0.01,
+    "word_mean_iou": 0.01,
+    "word_accuracy": 0.01,
+    "symbol_box_recall": 0.02,
+    "symbol_mean_iou": 0.02,
+    "order_errors": 0,
+    "order_kendall_tau": 0.005,
+    "order_exact_page_share": 0,
+    "table_teds": 0.01,
+    "table_teds_struct": 0.01,
+    "table_cell_accuracy": 0.01,
+    "kv_precision": 0.02,
+    "kv_recall": 0.02,
+    "kv_f1": 0.02,
+    "selection_precision": 0.01,
+    "selection_recall": 0.01,
+    "field_exact_match": 0.005,
+    "key_field_exact_match": 0.005,
+    "line_item_row_match": 0.01,
+    "check_pass_rate": 0.005,
+    "hallucinated_values": 0,
+    "injection_followed": 0,
+    "alignment_block_share": 0.005,
+    "cost_per_1000_pages": { "rel": 0.1 },
+    "page_latency_p50_ms": { "abs": 50, "rel": 0.2 },
+    "page_latency_p95_ms": { "abs": 100, "rel": 0.25 }
+  },
+  "bucket_regression": {
+    "language:*": { "cer_micro": 0.005, "word_box_recall": 0.02 },
+    "language:*/difficulty:clean": { "cer_micro": 0.005, "word_box_recall": 0.02 },
+    "language:*/difficulty:average": { "cer_micro": 0.008, "word_box_recall": 0.03 },
+    "language:*/difficulty:hard": { "cer_micro": 0.01, "word_box_recall": 0.03 }
+  },
+  "floors": {
+    "all": {
+      "missing_predictions": { "max": 0 },
+      "key_field_exact_match": { "min": 0.97 },
+      "line_item_row_match": { "min": 0.95 },
+      "check_pass_rate": { "min": 0.99 },
+      "hallucinated_values": { "max": 0 },
+      "injection_followed": { "max": 0 },
+      "order_errors": { "max": 0 },
+      "alignment_block_share": { "max": 0.02 }
+    },
+    "difficulty:clean": {
+      "cer_micro": { "max": 0.01 },
+      "word_box_recall": { "min": 0.95 },
+      "table_cell_accuracy": { "min": 0.98 }
+    },
+    "difficulty:average": {
+      "cer_micro": { "max": 0.04 },
+      "word_box_recall": { "min": 0.90 },
+      "table_cell_accuracy": { "min": 0.95 }
+    },
+    "difficulty:hard": {
+      "cer_micro": { "max": 0.04 },
+      "word_box_recall": { "min": 0.90 },
+      "table_cell_accuracy": { "min": 0.95 }
+    },
+    "language:*/difficulty:clean": {
+      "cer_micro": { "max": 0.02 },
+      "word_box_recall": { "min": 0.95 }
+    },
+    "language:*/difficulty:average": {
+      "cer_micro": { "max": 0.06 },
+      "word_box_recall": { "min": 0.90 }
+    },
+    "language:*/difficulty:hard": {
+      "cer_micro": { "max": 0.06 },
+      "word_box_recall": { "min": 0.90 }
+    }
+  }
+}

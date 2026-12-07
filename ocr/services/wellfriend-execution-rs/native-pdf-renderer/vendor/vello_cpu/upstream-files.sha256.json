@@ -1,0 +1,180 @@
+{
+  "package": "vello_cpu",
+  "version": "0.0.8",
+  "archiveSha256": "6d8ded630e8316bb94a55881256506d1f3b9947b5f66db8a7d32ca7ba02decd0",
+  "files": [
+    {
+      "file": "Cargo.lock",
+      "sha256": "90accfef73b0862e966eaf8687a9abd788cb442f10a4955efd86d82a351ccdd4"
+    },
+    {
+      "file": "Cargo.toml",
+      "sha256": "57973a84cb0eb5da9148f9a757a6b6f1e333b79f8e82038ceb021d8dee547c5a"
+    },
+    {
+      "file": "examples/basic.rs",
+      "sha256": "a502ef1c548e18a7615c661c7d9c864628d58b35a9217c32e0bc4d32958d4d80"
+    },
+    {
+      "file": "examples/clipping.rs",
+      "sha256": "5a1726998dc0437cd863477eea928ae32033d76ecee5ec14a2d82b570a62c01e"
+    },
+    {
+      "file": "examples/masking.rs",
+      "sha256": "ae7cb1d9da75965217190b51c37923eeb0187a6d5ca62e017fe5067c6b198545"
+    },
+    {
+      "file": "examples/paints.rs",
+      "sha256": "f1077bfa61b7bd0f6f1455807b1520fd3f639173911fce3ef8a5764cf3635579"
+    },
+    {
+      "file": "src/layer_manager.rs",
+      "sha256": "b6e28f2aeb426c4dedb5fa956afb51f4a816e5c7bbbff40902880ad8366d0c50"
+    },
+    {
+      "file": "src/lib.rs",
+      "sha256": "d20dc3f8cca17e277295f9ad8caa258032bd8125aac4f9f172d7ec42b56d8878"
+    },
+    {
+      "file": "src/region.rs",
+      "sha256": "337e5dc42f2528588336aaf0b23716a45b1bb9dacb740407a9339a136cff0c22"
+    },
+    {
+      "file": "src/render.rs",
+      "sha256": "0928abbca204ee977c120f038467100a16f4406f8d5cc7b0361bf2ac133c7730"
+    },
+    {
+      "file": "src/text.rs",
+      "sha256": "3fc0e6c3f06362ca4fb41745066e56528e263ae2074595f97877b9aae92ec376"
+    },
+    {
+      "file": "src/text_debug.rs",
+      "sha256": "266a3a14a0240e5ac34d2b4e0e1915d757ccb66e714e39734c3bd8dee3e366b6"
+    },
+    {
+      "file": "src/util.rs",
+      "sha256": "0c51628e97e40f24accaf2f1a2518112fa0d0a5ae2b8d738e65dc364a818c690"
+    },
+    {
+      "file": "src/dispatch/mod.rs",
+      "sha256": "2048932fd67cdc7e36f2cd8c3c67dff426c91189da72090d61520df9480880cf"
+    },
+    {
+      "file": "src/dispatch/multi_threaded.rs",
+      "sha256": "3e71f63b0ffc7887e26278bf786c8838396861bf94ad23f76c7469385a867ead"
+    },
+    {
+      "file": "src/dispatch/single_threaded.rs",
+      "sha256": "13c2c691371bcdf5721973020d9171889eda3a6beff7f8572d245ba52ce7ce65"
+    },
+    {
+      "file": "src/filter/drop_shadow.rs",
+      "sha256": "2d68cf13d81fbe2c3638aafaf26f969681d5bad474cdec1658421011edce1d7b"
+    },
+    {
+      "file": "src/filter/flood.rs",
+      "sha256": "9448dcb3f961c4c5d7f2febe10de20e9f349fdcf4cc84772cce6379c4efd39ac"
+    },
+    {
+      "file": "src/filter/gaussian_blur.rs",
+      "sha256": "2dbf21f9ba05fd846de330726efc7165244088b0ec5e7abbdca77a74f9bde213"
+    },
+    {
+      "file": "src/filter/mod.rs",
+      "sha256": "5e5a6f288f8081add7ff8f44c90d09a37f6e6d89ddc3fa899990acc1d09d3046"
+    },
+    {
+      "file": "src/filter/offset.rs",
+      "sha256": "0a0ecb8006d6e296fb12adf8d669d030ac84123dd2ff3ee6df18d4d9abb6cb06"
+    },
+    {
+      "file": "src/filter/shift.rs",
+      "sha256": "1a050652a93761a912b3650c70fa43c23f81ed02f8582e96d76efa0bcaf45b1a"
+    },
+    {
+      "file": "src/fine/mod.rs",
+      "sha256": "6c08a42ef26d7114e45894505bc27fa091fe72534a07009a2f81b9b1996f0cf3"
+    },
+    {
+      "file": "src/dispatch/multi_threaded/cost.rs",
+      "sha256": "3f3f7abfbf2e05a4a11c0195333ad44f08cbb0cf3d8af1236b547a90669b7f53"
+    },
+    {
+      "file": "src/dispatch/multi_threaded/worker.rs",
+      "sha256": "2579e3e2f248b1216626896a973f371bcbf90df45ef0d5833372217e936f99ea"
+    },
+    {
+      "file": "src/fine/common/image.rs",
+      "sha256": "e8249d6b355f37d07943b1c3bb6ca819fb739b6330c54c4cc7618d91b4b025be"
+    },
+    {
+      "file": "src/fine/common/mod.rs",
+      "sha256": "d2cdf97e41f9f5d29431d8e0e1d4fb58b93ef0f75ec5cb71a6f7dc2ebdd726a3"
+    },
+    {
+      "file": "src/fine/common/rounded_blurred_rect.rs",
+      "sha256": "f530034e47874085ba66b1e5a5e1c8273fb56c54b1265108d09cb8a4164eac38"
+    },
+    {
+      "file": "src/fine/highp/blend.rs",
+      "sha256": "2d456ae1a56b8d3655d31a0eeaac1551f13afff245a2ce20d04a83999ebfa680"
+    },
+    {
+      "file": "src/fine/highp/compose.rs",
+      "sha256": "16cd1685e43ae4eea68bfd0f56b1080641461d9d801ae655c6f78ded4c6ab5ba"
+    },
+    {
+      "file": "src/fine/highp/mod.rs",
+      "sha256": "b354047819b19cd9208b2af5853b50d1427147ed19ee8d268098fdee3ca30cab"
+    },
+    {
+      "file": "src/fine/lowp/compose.rs",
+      "sha256": "dcc7c87f9c132b06ccc4894e0571bbbe89191a07f3519c8b7ab9aa9a1eedee0c"
+    },
+    {
+      "file": "src/fine/lowp/gradient.rs",
+      "sha256": "e33e8c4a3e1435c13954bef4ee91decd1011b74d13bd6f721451e99e282b5f77"
+    },
+    {
+      "file": "src/fine/lowp/image.rs",
+      "sha256": "3dcbf3329abf28d235e9aa6fbd80fa25db8cfbf04577dddf2dac92c5906a8235"
+    },
+    {
+      "file": "src/fine/lowp/mod.rs",
+      "sha256": "c7b89684d657faa1ef502d0b044a408a50f067a490f299fd03fdd1eb0b413e37"
+    },
+    {
+      "file": "src/fine/common/gradient/linear.rs",
+      "sha256": "ef10e3217f9c2157d9efac6f3b21f1049b369eb125ab117868e289b0f7fcbbee"
+    },
+    {
+      "file": "src/fine/common/gradient/mod.rs",
+      "sha256": "dc61a2fb0b93a4957e4a3584959473b3d31534739bf4340a0247f2b47dd133f8"
+    },
+    {
+      "file": "src/fine/common/gradient/radial.rs",
+      "sha256": "5cb12d76600364d6690037ed0c6453431d8261e705f9df5dbb6afb905151745e"
+    },
+    {
+      "file": "src/fine/common/gradient/sweep.rs",
+      "sha256": "af6aa40690d6ee7ccd4f9c2d2d1ae1a1825ae875ee0ee10c2eb109a03257f264"
+    },
+    {
+      "file": "LICENSE-APACHE",
+      "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9"
+    },
+    {
+      "file": "LICENSE-MIT",
+      "sha256": "adf157330f722fe7cfd5964a2a6974eff851b718228c6735724a11706e6f4dec"
+    },
+    {
+      "file": "README.md",
+      "sha256": "9dcd927d8baddd1ce9e3abeece0a165942d390a54e9a86e2fcdbf11a8414fe41"
+    }
+  ],
+  "initialPrototypeModifiedFiles": [
+    "src/fine/mod.rs",
+    "src/fine/highp/mod.rs",
+    "src/fine/lowp/mod.rs"
+  ]
+}

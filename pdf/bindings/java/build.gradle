@@ -1,0 +1,101 @@
+plugins {
+    id "java-library"
+    id "maven-publish"
+}
+
+group = "io.wellfriendpdf"
+version = "0.1.0"
+description = "Java FFM binding for the Wellfriend PDF SDK."
+
+base {
+    archivesName = "wellfriendpdf-sdk"
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = 25
+    options.compilerArgs += ["--enable-preview"]
+}
+
+tasks.withType(JavaExec).configureEach {
+    jvmArgs("--enable-preview", "--enable-native-access=ALL-UNNAMED")
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+}
+
+tasks.withType(Test).configureEach {
+    useJUnit()
+    exclude "**/WellfriendPdfSmokeTest.class"
+    jvmArgs("--enable-preview", "--enable-native-access=ALL-UNNAMED")
+    doFirst {
+        def nativeFile = wellfriendpdfNativeLibrary()
+        if (nativeFile == null) {
+            throw new GradleException("Build wellfriendpdf-capi or set WELLFRIENDPDF_NATIVE_LIBRARY before running Java smoke tests")
+        }
+        environment "WELLFRIENDPDF_NATIVE_LIBRARY", nativeFile.absolutePath
+        def artifactDir = System.getenv("WELLFRIENDPDF_BINDING_PARITY_ARTIFACT_DIR")
+        if (artifactDir != null && !artifactDir.isBlank()) {
+            environment "WELLFRIENDPDF_BINDING_PARITY_ARTIFACT_DIR", artifactDir
+        }
+    }
+}
+
+jar {
+    manifest {
+        attributes(
+            "Automatic-Module-Name": "io.wellfriendpdf",
+            "Implementation-Title": "Wellfriend PDF SDK Java Binding",
+            "Implementation-Version": project.version
+        )
+    }
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+            pom {
+                name = "Wellfriend PDF SDK Java Binding"
+                description = project.description
+                url = "https://github.com/demisuga01-lab/wellfriendpdf"
+                licenses {
+                    license {
+                        name = "MIT"
+                    }
+                }
+            }
+        }
+    }
+}
+
+File wellfriendpdfNativeLibrary() {
+    def explicit = System.getenv("WELLFRIENDPDF_NATIVE_LIBRARY")
+    if (explicit != null && !explicit.isBlank()) {
+        def file = file(explicit)
+        if (file.exists()) {
+            return file
+        }
+    }
+
+    def os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
+    def mapped = os.contains("win")
+        ? "wellfriendpdf_capi.dll"
+        : (os.contains("mac") || os.contains("darwin") ? "libwellfriendpdf_capi.dylib" : "libwellfriendpdf_capi.so")
+    def repoRoot = projectDir.toPath().resolve("../..").normalize().toFile()
+    def candidates = [
+        new File(repoRoot, "target/debug/${mapped}"),
+        new File(repoRoot, "target/release/${mapped}"),
+        new File(projectDir, "target/debug/${mapped}"),
+        new File(projectDir, "target/release/${mapped}")
+    ]
+    return candidates.find { it.exists() }
+}

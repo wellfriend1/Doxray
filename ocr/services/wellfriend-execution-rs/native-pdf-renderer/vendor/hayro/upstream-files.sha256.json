@@ -1,0 +1,44 @@
+{
+  "package": "hayro",
+  "version": "0.7.1",
+  "archiveSha256": "c4caa128ab87fd48ffb7490617cf93f77f606820dffbc9fd9ef6ab0ed077f56d",
+  "files": [
+    {
+      "file": "Cargo.lock",
+      "sha256": "e74d97562bd37a010ecc49af9aa5fde2a22c8c9ae551f83a446c68def200bf6c"
+    },
+    {
+      "file": "Cargo.toml",
+      "sha256": "821ec2851fe87773584b58a5885ea23086f0cec3f32934bc59ed0265224d4ed6"
+    },
+    {
+      "file": "examples/render.rs",
+      "sha256": "0b512c65652e56267bb1928548ab49f8ae997107a55fb4db50debe5f94ace910"
+    },
+    {
+      "file": "src/lib.rs",
+      "sha256": "63c6d07b66988530ff9fc0167a78875fc982364a5b1abb8aee909df8f2ae6c32"
+    },
+    {
+      "file": "src/renderer.rs",
+      "sha256": "141d0ee24e2d6cb62c7e96c8902a99dc0d7edc89dbf090b14e2996888f679a98"
+    },
+    {
+      "file": "LICENSE-APACHE",
+      "sha256": "0cec06e0e55fbc3dc5cee4fca9b607f66cb8f4e4dbcf3b3c013594dd156732e9"
+    },
+    {
+      "file": "LICENSE-MIT",
+      "sha256": "51b50e6120c344dcc146bbd6375ca1c78e079d97c8bea76e67a53d6ff0efebac"
+    },
+    {
+      "file": "README.md",
+      "sha256": "3c9a96f92225ed01e5135ccddfeeb9084eb45678932105f03e8145c8487c12d4"
+    }
+  ],
+  "initialPrototypeModifiedFiles": [
+    "Cargo.toml",
+    "src/lib.rs",
+    "src/renderer.rs"
+  ]
+}

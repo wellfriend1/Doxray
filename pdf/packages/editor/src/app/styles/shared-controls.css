@@ -1,0 +1,22 @@
+/* Shared control normalizers. Component-specific focus rings remain owned by
+   the canonical SearchField primitive. */
+input[type="search"],
+[data-search-input="true"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button,
+[data-search-input="true"]::-webkit-search-decoration,
+[data-search-input="true"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+[data-search-input="true"]:focus,
+[data-search-input="true"]:focus-visible {
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}

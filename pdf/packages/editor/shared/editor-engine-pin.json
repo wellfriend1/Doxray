@@ -1,0 +1,9 @@
+{
+  "sdkVersion": "0.1.0-cf772f4ee174",
+  "sdkCommit": "cf772f4ee17499d4f86e55679c9e1ebbbe6131f6",
+  "build": "cargo build --locked --release -p wellfriendpdf-editor-wasm --target wasm32-unknown-unknown; wasm-bindgen 0.2.126 --target web; wasm-opt 131 -Oz",
+  "files": {
+    "wellfriendpdf_editor_wasm.js": "b3d103e8779bb48d85f3f748ae0ebd73be46bd698407c1d0b4af568006156b63",
+    "wellfriendpdf_editor_wasm_bg.wasm": "6fc17acdee282787138b3785c766241204bea03d9da341aa92317ba2a7872eb7"
+  }
+}

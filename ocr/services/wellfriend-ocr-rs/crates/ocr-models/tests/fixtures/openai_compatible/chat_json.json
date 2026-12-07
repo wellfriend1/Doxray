@@ -1,0 +1,10 @@
+{
+  "id": "chatcmpl-fixture1",
+  "object": "chat.completion",
+  "created": 1793361600,
+  "model": "vision-model-1",
+  "choices": [
+    {"index": 0, "message": {"role": "assistant", "content": "{\"invoice_number\":\"INV-001\",\"total\":\"42.00\"}", "refusal": null}, "finish_reason": "stop"}
+  ],
+  "usage": {"prompt_tokens": 1500, "completion_tokens": 30, "total_tokens": 1530, "prompt_tokens_details": {"cached_tokens": 500}}
+}

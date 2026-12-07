@@ -1,0 +1,19 @@
+[package]
+name = "wellfriend-glyph-raster"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[dependencies]
+agg-rust = { version = "=1.0.2", default-features = false }
+fontdone = { path = "vendor/fontdone", default-features = false }
+sha2 = "0.10.9"
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.test]
+debug = 0
+incremental = false

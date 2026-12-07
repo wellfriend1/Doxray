@@ -1,0 +1,117 @@
+# Wellfriend OCR engine (docs/ocr/rust-engine-plan.md). Every crate lives under
+# crates/; vendored PDF and image crates are reused by path from
+# services/wellfriend-execution-rs.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# ocr-core is its own root so the core workspace (wf-ocr depends on it)
+# loads only the contract crate, never this engine workspace.
+exclude = ["crates/ocr-core"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.92"
+license = "UNLICENSED"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = { version = "1.0.149", features = ["preserve_order"] }
+thiserror = "2"
+sha2 = "0.10.9"
+hex = "0.4.3"
+ocr-core = { path = "crates/ocr-core" }
+ocr-raster = { path = "crates/ocr-raster" }
+ocr-vision = { path = "crates/ocr-vision" }
+ocr-intake = { path = "crates/ocr-intake" }
+rayon = "1.11"
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "webp", "tiff", "bmp", "gif"] }
+tiff = "=0.11.3"
+jpeg-encoder = "=0.6.1"
+png = "=0.18.1"
+# The vendored hayro-interpret ships without the Foxit standard-font assets,
+# so standard fonts resolve to the repository's metric-compatible Liberation
+# fonts (ocr-raster `fonts`); CMaps stay embedded for CJK CID fonts.
+hayro = { version = "=0.7.1", default-features = false, features = ["embed-cmaps"] }
+kurbo = "=0.13.1"
+# The execution workspace's pinned lopdf, resolved to its vendored copy by the
+# patch below (mirrors tools-worker/Cargo.toml).
+lopdf = { version = "=0.44.0", default-features = false }
+flate2 = "=1.1.10"
+roxmltree = "=0.21.1"
+# Streaming (pull) XML for Office parts: sheets, shared strings and documents
+# are read event by event straight from the ZIP entry, never held whole or
+# built into a DOM (an Office part may be 500 MB). No default features: no
+# encoding_rs, serde or tokio.
+quick-xml = { version = "=0.42.0", default-features = false }
+zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2", "deflate-zopfli"] }
+encoding_rs = "0.8.42"
+# Outlook .msg intake (OLE compound files); pure Rust, MIT. Its own
+# dependencies (fnv, uuid, web-time) are already in the lock.
+cfb = "=0.15.0"
+rustybuzz = "=0.20.1"
+unicode-bidi = "=0.3.18"
+unicode-segmentation = "=1.13.3"
+unicode-normalization = "=0.1.26"
+wellfriend-glyph-raster = { path = "../wellfriend-execution-rs/glyph-raster" }
+wellfriend-raster-jobs = { path = "../wellfriend-execution-rs/raster-jobs" }
+
+# The same vendored PDF and JPEG crates the execution workspace pins
+# (native-pdf-renderer and tools-worker [patch.crates-io] tables).
+[patch.crates-io]
+lopdf = { path = "../wellfriend-execution-rs/vendor/lopdf-unlock" }
+hayro = { path = "../wellfriend-execution-rs/native-pdf-renderer/vendor/hayro" }
+hayro-interpret = { path = "../wellfriend-execution-rs/native-pdf-renderer/vendor/hayro-interpret" }
+vello_common = { path = "../wellfriend-execution-rs/native-pdf-renderer/vendor/vello_common" }
+vello_cpu = { path = "../wellfriend-execution-rs/native-pdf-renderer/vendor/vello_cpu" }
+zune-jpeg = { path = "../wellfriend-execution-rs/vendor/zune-jpeg-strict" }
+# hayro-syntax 0.7.2 with the page-tree walk of upstream 0.8.0 (each node
+# once: no stack overflow on cycles, no exponential shared trees) and decode
+# caps against decompression and image bombs (its LOCAL_CHANGES.md). The
+# native PDF renderer and the tools worker patch in the same copy.
+hayro-syntax = { path = "../wellfriend-execution-rs/native-pdf-renderer/vendor/hayro-syntax" }
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.test]
+debug = 0
+incremental = false
+
+# The image algorithms and the synthetic-page renderer run on full pages in
+# tests; unoptimized they are far too slow, so these build optimized in dev
+# and test too.
+[profile.dev.package.ocr-vision]
+opt-level = 3
+[profile.dev.package.ocr-raster]
+opt-level = 3
+[profile.dev.package.ocr-eval]
+opt-level = 3
+[profile.dev.package.ocr-pipeline]
+opt-level = 3
+[profile.dev.package.wellfriend-glyph-raster]
+opt-level = 3
+[profile.dev.package.agg-rust]
+opt-level = 3
+[profile.dev.package.rustybuzz]
+opt-level = 3
+[profile.dev.package.ttf-parser]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+[profile.dev.package.jpeg-encoder]
+opt-level = 3
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.fdeflate]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 16
+strip = true

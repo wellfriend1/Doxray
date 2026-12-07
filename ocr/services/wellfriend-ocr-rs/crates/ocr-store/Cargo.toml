@@ -1,0 +1,30 @@
+[package]
+name = "ocr-store"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "OCR worker storage: Postgres stage checkpoints (OcrStageCheckpoint) with their outputs in object storage, the model response cache and page-result reads."
+
+# Ledger, queue and job SQL stay in wf-ocr (reused by path); this crate only
+# adds the checkpoint table's reads and writes and a read of page results.
+# Object storage is the core's client (wf-foundation::storage).
+[dependencies]
+ocr-core.workspace = true
+ocr-models = { path = "../ocr-models" }
+wf-ocr = { path = "../../../wellfriend-core-rs/crates/wf-ocr" }
+wf-foundation = { path = "../../../wellfriend-core-rs/crates/wf-foundation" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+async-trait = "0.1.92"
+bytes = "1"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "chrono", "json"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tracing = "0.1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }

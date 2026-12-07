@@ -1,0 +1,201 @@
+{
+  "package": "vello_common",
+  "version": "0.0.8",
+  "upstreamRevision": "875f324f21da93019cae9e8e61d4abfd69893206",
+  "licenses": [
+    {
+      "file": "LICENSE-MIT",
+      "url": "https://raw.githubusercontent.com/linebender/vello/875f324f21da93019cae9e8e61d4abfd69893206/LICENSE-MIT",
+      "sha256": "adf157330f722fe7cfd5964a2a6974eff851b718228c6735724a11706e6f4dec"
+    },
+    {
+      "file": "LICENSE-APACHE",
+      "url": "https://raw.githubusercontent.com/linebender/vello/875f324f21da93019cae9e8e61d4abfd69893206/LICENSE-APACHE",
+      "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9"
+    }
+  ],
+  "files": [
+    {
+      "file": "Cargo.lock",
+      "sha256": "4538e4cb053c30eb4c1b5932ae2bb95972a73be8305aa57a74ab00e8baaa2c57",
+      "upstreamSha256": "4538e4cb053c30eb4c1b5932ae2bb95972a73be8305aa57a74ab00e8baaa2c57"
+    },
+    {
+      "file": "Cargo.toml",
+      "sha256": "29aa311583298e5da41be7df1313dc23592cdb588b4904d18d1ebbdc2e38742b",
+      "upstreamSha256": "29aa311583298e5da41be7df1313dc23592cdb588b4904d18d1ebbdc2e38742b"
+    },
+    {
+      "file": "LICENSE-APACHE",
+      "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+      "upstreamSha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9"
+    },
+    {
+      "file": "LICENSE-MIT",
+      "sha256": "adf157330f722fe7cfd5964a2a6974eff851b718228c6735724a11706e6f4dec",
+      "upstreamSha256": "adf157330f722fe7cfd5964a2a6974eff851b718228c6735724a11706e6f4dec"
+    },
+    {
+      "file": "README.md",
+      "sha256": "17684e331c88e76d0074cf8373028fb0d907ba2dbbdc7921378378a3deec3ca5",
+      "upstreamSha256": "17684e331c88e76d0074cf8373028fb0d907ba2dbbdc7921378378a3deec3ca5"
+    },
+    {
+      "file": "src/blurred_rounded_rect.rs",
+      "sha256": "4fcc90b97cdc6079ccd713b58a433fa4951ac7177c45ab73e697e90cf5981543",
+      "upstreamSha256": "4fcc90b97cdc6079ccd713b58a433fa4951ac7177c45ab73e697e90cf5981543"
+    },
+    {
+      "file": "src/clip.rs",
+      "sha256": "3df3ba788baf8e86cf2c998c4b193d422127e1da8651432be297f8994dde897d",
+      "upstreamSha256": "3df3ba788baf8e86cf2c998c4b193d422127e1da8651432be297f8994dde897d"
+    },
+    {
+      "file": "src/coarse.rs",
+      "sha256": "15c92e60db5e4384687eb2d23972de43b9982b64bdfbaba09aa3faf43814573e",
+      "upstreamSha256": "15c92e60db5e4384687eb2d23972de43b9982b64bdfbaba09aa3faf43814573e"
+    },
+    {
+      "file": "src/encode.rs",
+      "sha256": "cd0b9ab36f1c0b07170e11cee73de9fa335e180ec7f274a6c8f3b06bc98f16f2",
+      "upstreamSha256": "cd0b9ab36f1c0b07170e11cee73de9fa335e180ec7f274a6c8f3b06bc98f16f2"
+    },
+    {
+      "file": "src/filter/drop_shadow.rs",
+      "sha256": "45704d8045098e894b004c76fa06d02021822040872f0cf397707e1ae25270bd",
+      "upstreamSha256": "45704d8045098e894b004c76fa06d02021822040872f0cf397707e1ae25270bd"
+    },
+    {
+      "file": "src/filter/flood.rs",
+      "sha256": "d2de6b01bb14a52b244584ad7a9ca8496c2426eadda2c114767c31039c7b0991",
+      "upstreamSha256": "d2de6b01bb14a52b244584ad7a9ca8496c2426eadda2c114767c31039c7b0991"
+    },
+    {
+      "file": "src/filter/gaussian_blur.rs",
+      "sha256": "92924d2b3b8662df72da15514ce0ec8b6eee44abe7c1be6c9a1e7af8dc56661b",
+      "upstreamSha256": "92924d2b3b8662df72da15514ce0ec8b6eee44abe7c1be6c9a1e7af8dc56661b"
+    },
+    {
+      "file": "src/filter/mod.rs",
+      "sha256": "4700b4aa9f0d24e11a3299ad0a6403a15b5f438cde804c930a9949656231d0fa",
+      "upstreamSha256": "4700b4aa9f0d24e11a3299ad0a6403a15b5f438cde804c930a9949656231d0fa"
+    },
+    {
+      "file": "src/filter/offset.rs",
+      "sha256": "15558fc242c8accfed10d2fc69f55f679c6e0d73a97be2a654ee4fa468dd68e8",
+      "upstreamSha256": "15558fc242c8accfed10d2fc69f55f679c6e0d73a97be2a654ee4fa468dd68e8"
+    },
+    {
+      "file": "src/filter_effects.rs",
+      "sha256": "1b69c34cf43281afaf09022a64519690cfb683b4609d87a90f518e37b70d7775",
+      "upstreamSha256": "1b69c34cf43281afaf09022a64519690cfb683b4609d87a90f518e37b70d7775"
+    },
+    {
+      "file": "src/flatten.rs",
+      "sha256": "2c82b35e5e8f4a19966378d0d35f84c151eeb22317dd53f63dcc3375d2b6369d",
+      "upstreamSha256": "2c82b35e5e8f4a19966378d0d35f84c151eeb22317dd53f63dcc3375d2b6369d"
+    },
+    {
+      "file": "src/flatten_simd.rs",
+      "sha256": "a8e0ae44bedd96b3994fbcdf5b0cb5da4d30695aac54395a1bf85cba964a5dbe",
+      "upstreamSha256": "a8e0ae44bedd96b3994fbcdf5b0cb5da4d30695aac54395a1bf85cba964a5dbe"
+    },
+    {
+      "file": "src/geometry.rs",
+      "sha256": "86d25cb2a4d61f7a43ba4464a74cf1cf0bcc9de97a5b24c9e51df3e594b5695a",
+      "upstreamSha256": "86d25cb2a4d61f7a43ba4464a74cf1cf0bcc9de97a5b24c9e51df3e594b5695a"
+    },
+    {
+      "file": "src/image_cache.rs",
+      "sha256": "c2b6576c29954b5b0c10367673f507beee0d51176443da0a3e47231f5afdcb45",
+      "upstreamSha256": "c2b6576c29954b5b0c10367673f507beee0d51176443da0a3e47231f5afdcb45"
+    },
+    {
+      "file": "src/lib.rs",
+      "sha256": "7b10f861a5bc2ab54ae6d0d9d2c71073a96cd10d65c0d8d03dccdaf3bdf2d88a",
+      "upstreamSha256": "7b10f861a5bc2ab54ae6d0d9d2c71073a96cd10d65c0d8d03dccdaf3bdf2d88a"
+    },
+    {
+      "file": "src/mask.rs",
+      "sha256": "21009573525ffb34b08df9d57c2e0ed3e5e67595ba62545eb341c25969148cb4",
+      "upstreamSha256": "21009573525ffb34b08df9d57c2e0ed3e5e67595ba62545eb341c25969148cb4"
+    },
+    {
+      "file": "src/math.rs",
+      "sha256": "e3597270e5e0e446d1f861367ad3b7fce691a4aa8a34705c7e7748251cc5b809",
+      "upstreamSha256": "e3597270e5e0e446d1f861367ad3b7fce691a4aa8a34705c7e7748251cc5b809"
+    },
+    {
+      "file": "src/multi_atlas.rs",
+      "sha256": "b3e2b2ff3c7a52251092266e8a998078df5bd1b9af18e90b72d75e625efa5ffe",
+      "upstreamSha256": "b3e2b2ff3c7a52251092266e8a998078df5bd1b9af18e90b72d75e625efa5ffe"
+    },
+    {
+      "file": "src/paint.rs",
+      "sha256": "3a8aa7d8d9ee8f8cc27126f2f61b76ff33ef00b46b64571cbbbe664c61f1508d",
+      "upstreamSha256": "d1abbdcc0f32a5da74befee0e28ba56f6a139f8f17609cc7d6010734fca2ae7e"
+    },
+    {
+      "file": "src/pico_svg.rs",
+      "sha256": "298eff080ea256e4fa2b2794f2946614a3279199e93c71b0f945c796478da515",
+      "upstreamSha256": "298eff080ea256e4fa2b2794f2946614a3279199e93c71b0f945c796478da515"
+    },
+    {
+      "file": "src/pixmap.rs",
+      "sha256": "d58eec52993df571c77f63ed91a3a157624cc25b0cca52ddcec92b19ae97d32a",
+      "upstreamSha256": "d58eec52993df571c77f63ed91a3a157624cc25b0cca52ddcec92b19ae97d32a"
+    },
+    {
+      "file": "src/probe.rs",
+      "sha256": "b8bcac1d911cc88d3fa59b71cfd2ecae5ebce613e48727cc5b0799228c01b84f",
+      "upstreamSha256": "b8bcac1d911cc88d3fa59b71cfd2ecae5ebce613e48727cc5b0799228c01b84f"
+    },
+    {
+      "file": "src/rect.rs",
+      "sha256": "17ade0b0c3e0be27edef5b9063ca2ef686e058cb91b4ebe88d18abb29a886416",
+      "upstreamSha256": "17ade0b0c3e0be27edef5b9063ca2ef686e058cb91b4ebe88d18abb29a886416"
+    },
+    {
+      "file": "src/render_graph.rs",
+      "sha256": "a94fc782ece401a1f3fdfa94622c25e4ccb5126a2129d74d9b76abbc6f0981be",
+      "upstreamSha256": "a94fc782ece401a1f3fdfa94622c25e4ccb5126a2129d74d9b76abbc6f0981be"
+    },
+    {
+      "file": "src/render_state.rs",
+      "sha256": "ae99f2bcc0534e9a506790c2d8043a0694b752c00ea45e3d6cc81a7a8621facc",
+      "upstreamSha256": "ae99f2bcc0534e9a506790c2d8043a0694b752c00ea45e3d6cc81a7a8621facc"
+    },
+    {
+      "file": "src/simd.rs",
+      "sha256": "a623631da1289383ea8a34f157ad305bbe3c65bb2a261325db93b14a9b41b088",
+      "upstreamSha256": "a623631da1289383ea8a34f157ad305bbe3c65bb2a261325db93b14a9b41b088"
+    },
+    {
+      "file": "src/strip.rs",
+      "sha256": "c227f581628d3f85a9ecd8983e848534d0c60650dc60f606e8d809937da05a93",
+      "upstreamSha256": "c227f581628d3f85a9ecd8983e848534d0c60650dc60f606e8d809937da05a93"
+    },
+    {
+      "file": "src/strip_generator.rs",
+      "sha256": "cac5edd099b181dd5aff4d1923e671647a832f464ff594116e33bd7cb5cf87bb",
+      "upstreamSha256": "cac5edd099b181dd5aff4d1923e671647a832f464ff594116e33bd7cb5cf87bb"
+    },
+    {
+      "file": "src/tile.rs",
+      "sha256": "bfec7ae5026b9a8aeda83c7d66fc678da7917ebeac9035983662cf97ce048965",
+      "upstreamSha256": "bfec7ae5026b9a8aeda83c7d66fc678da7917ebeac9035983662cf97ce048965"
+    },
+    {
+      "file": "src/util.rs",
+      "sha256": "4f9f27fe28552f72dd3f07659c7eadc3c72f332544a6700f73cb55cf26ab3aab",
+      "upstreamSha256": "4f9f27fe28552f72dd3f07659c7eadc3c72f332544a6700f73cb55cf26ab3aab"
+    }
+  ],
+  "modifiedFiles": [
+    {
+      "file": "src/paint.rs",
+      "upstreamSha256": "d1abbdcc0f32a5da74befee0e28ba56f6a139f8f17609cc7d6010734fca2ae7e",
+      "receivedSha256": "3a8aa7d8d9ee8f8cc27126f2f61b76ff33ef00b46b64571cbbbe664c61f1508d"
+    }
+  ]
+}

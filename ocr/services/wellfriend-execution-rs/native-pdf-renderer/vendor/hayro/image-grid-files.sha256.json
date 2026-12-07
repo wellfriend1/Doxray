@@ -1,0 +1,41 @@
+{
+  "rendererVersion": "0.7.1:native-text-v2",
+  "previousReceivedManifestSha256": "853ceb0f8a7d2473d887fe0912b5829b9bfa03e548cc7fe434d1155788226001",
+  "files": [
+    {
+      "file": "src/lib.rs",
+      "sha256": "dcd5ee65a7d298174ccc495534561ec9a2174e87730a53bd4ac3ed987746fdf3"
+    },
+    {
+      "file": "src/renderer.rs",
+      "sha256": "04b0b3844c87749b7efc783cabab321ba445dab38f927ddce85f412ae3482213"
+    },
+    {
+      "file": "src/image_grid.rs",
+      "sha256": "a578bba270d75568d104fa0900b0c90afb3e972726f39db928b3a887aac50a01"
+    },
+    {
+      "file": "LOCAL_CHANGES.md",
+      "sha256": "c37ddcc530d02a6ea68dddc550179c854bf5f8ac2dfdc6a273809ceb76b4e47e"
+    }
+  ],
+  "primarySourceRevision": "refs/heads/chromium/7891",
+  "primarySources": [
+    {
+      "path": "core__fxge__agg__cfx_agg_imagerenderer.cpp",
+      "sha256": "534004280ab86a3232d38fb2ff2cefe9e7ca64ac6ca504f7899d45c0a16b3223"
+    },
+    {
+      "path": "core__fxge__dib__cstretchengine.cpp",
+      "sha256": "d988baffcb4a8ebe66f1591cb08def6c0aaf3472f208abc1a652c82fd803527a"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "1fe9dea718fbd75cf149adaf4d8a22a4335604d964ddb76d1b45383dec8668c9"
+    }
+  ],
+  "licenseFile": "../../LICENSE-PDFIUM",
+  "licenseSha256": "1fe9dea718fbd75cf149adaf4d8a22a4335604d964ddb76d1b45383dec8668c9",
+  "generalImageParityAccepted": false,
+  "readyAccepted": false
+}

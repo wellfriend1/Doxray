@@ -1,0 +1,340 @@
+/* Foundation tokens are the single source for light and dark Wellfriend color,
+   surface, border, shadow, and Tailwind theme values. */
+:root {
+  /* QF-8600: the one corner radius of buttons and fields, the public site's (wf-doc-action stamp). */
+  --wf-control-radius: 0.18rem;
+  /* Profile picture fallback colours (QF-4183): Avatar picks pair N from the person's stable id. */
+  --avatar-1-bg: #dcf5e4; --avatar-1-fg: #14532d;
+  --avatar-2-bg: #dbeafe; --avatar-2-fg: #1e3a8a;
+  --avatar-3-bg: #ede9fe; --avatar-3-fg: #4c1d95;
+  --avatar-4-bg: #ffe4e6; --avatar-4-fg: #881337;
+  --avatar-5-bg: #fef3c7; --avatar-5-fg: #78350f;
+  --avatar-6-bg: #ccfbf1; --avatar-6-fg: #134e4a;
+  --avatar-7-bg: #ffedd5; --avatar-7-fg: #7c2d12;
+  --avatar-8-bg: #e2e8f0; --avatar-8-fg: #1e293b;
+  --parent-page: #fbfcf9;
+  --parent-surface: #f3f6f2;
+  --parent-elevated: #ffffff;
+  --parent-ink: #1b201e;
+  --parent-muted: #525a56;
+  --parent-quiet: #65716b;
+  --parent-line: #dfe3df;
+  --parent-hero-tint: oklch(90% 0.045 155 / 0.44);
+  --parent-accent-text-lightness: 39%;
+  --parent-accent-strong-lightness: 47%;
+  --parent-accent-surface-lightness: 97%;
+  --parent-accent-surface-chroma: 0.012;
+  --parent-accent-medium-lightness: 68%;
+  --parent-accent-action-lightness: 90%;
+  --parent-accent-border-lightness: 78%;
+  --wf-logo-green: #19a74b;
+  --wf-logo-green-dark: #127f39;
+  --wf-logo-green-soft: #eefaf3;
+  --wf-ink: #101511;
+  --wf-muted: #536158;
+  --wf-surface: #fbfcf9;
+  --wf-border: #dfe7df;
+
+  /* Parent-site accents are semantic product/function identities. They are
+     intentionally separate from status colors and the Documents action green. */
+  --parent-action-ink: #16221d;
+  --parent-radius: var(--wf-control-radius); /* QF-8620: the site radius */
+  --parent-control-height: 2.75rem;
+
+  --brand: #19a74b;
+  --brand-rgb: 25, 167, 75;
+  --brand-dark: #127f39;
+  --brand-light: #d9f4e4;
+  --brand-subtle: #eefaf3;
+
+  /* QF-7920: payment brand marks sit on a white chip in every theme, as the networks ask. */
+  --payment-mark-bg: #ffffff;
+  --payment-mark-ink: #1b1b1b;
+
+  --bg-page: #fbfcf9;
+  --bg-surface: #f5f7f2;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #eef2eb;
+  --bg-hover: #eef4ed;
+
+  --text-primary: #101511;
+  --text-secondary: #536158;
+  --text-tertiary: #68746c;
+  --text-muted: #68746c;
+  --text-disabled: #8b948e;
+  --text-placeholder: #758079;
+  --text-inverse: #ffffff;
+  --text-brand: #127f39;
+  --text-link: #127f39;
+  --text-success: #166534;
+  --text-warning: #7c2d12;
+  --text-danger: #b91c1c;
+  --text-info: #1d4ed8;
+  --text-on-brand: #ffffff;
+  --dashboard-green-action-text: #ffffff;
+
+  --button-primary-bg: #126a37;
+  --button-primary-hover: #0e5a2e;
+  --button-primary-fg: var(--dashboard-green-action-text);
+  --wf-action-green: #126a37;
+  --wf-action-green-hover: #0e5a2e;
+  --wf-action-green-border: #0d552c;
+  --wf-action-green-fg: var(--dashboard-green-action-text);
+  --document-action-bg: var(--wf-action-green);
+  --document-action-hover: var(--wf-action-green-hover);
+  --document-action-border: var(--wf-action-green-border);
+  --document-action-fg: var(--wf-action-green-fg);
+
+  --status-success-bg: #dcfce7;
+  --status-success-border: #86efac;
+  --status-warning-bg: #fef3c7;
+  --status-warning-border: #fbbf24;
+  --status-danger-bg: #fee2e2;
+  --status-danger-border: #fca5a5;
+  --status-info-bg: #dbeafe;
+  --status-info-border: #93c5fd;
+
+  --border-default: #dfe7df;
+  /* QF-2295: at least 3:1 against every light surface, so outlined controls read as outlined. */
+  --border-strong: #829184;
+  --border-subtle: #edf2ed;
+  --border-brand: #19a74b;
+  --focus-ring: #19a74b;
+  --shadow-hard: rgba(16, 21, 17, 0.12);
+  --action-danger-base: #111111;
+  --overlay-ink: #000000;
+  --mask-solid: #000000;
+  --provider-google-blue: #4285F4;
+  --provider-google-green: #34A853;
+  --provider-google-yellow: #FBBC05;
+  --provider-google-red: #EA4335;
+  --support-staff-border: rgba(22, 163, 74, 0.35);
+  --support-staff-bubble-border: rgba(22, 163, 74, 0.45);
+  --support-staff-bubble-bg: rgba(22, 101, 52, 0.18);
+  --support-staff-avatar-bg: rgba(22, 101, 52, 0.20);
+  --support-customer-avatar-border: rgba(22, 163, 74, 0.28);
+  --shadow-command-palette: 0 24px 48px rgba(0, 0, 0, 0.20);
+  --shadow-composer: 0 18px 38px rgba(0, 0, 0, 0.18);
+  --pdf-page-surface: #ffffff;
+  --shadow-pdf-preview: 0 4px 20px rgba(0, 0, 0, 0.15);
+  --shadow-pdf-preview-skeleton: none;
+  --pdf-highlight-yellow: rgba(250, 204, 21, 0.42);
+  --pdf-highlight-green: rgba(52, 211, 153, 0.36);
+  --pdf-highlight-blue: rgba(56, 189, 248, 0.34);
+  --pdf-highlight-purple: rgba(167, 139, 250, 0.34);
+  --pdf-highlight-orange: rgba(251, 146, 60, 0.36);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.05), 0 2px 4px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.06), 0 4px 6px rgba(0, 0, 0, 0.04);
+  --z-overlay: 12000;
+
+  /* One card scale (QF-7850). Every card, panel and metric tile on the public
+     site and the dashboard takes its padding, gap and title sizes from these
+     tokens through `.wf-card*` (cards.css) and the dashboard primitives. They
+     step with the viewport, never with a card's position on the page, and they
+     never use `vw`, so a card at the bottom of a page is the size of the same
+     card at the top. */
+  --card-border: 2px;
+  --card-pad: 20px;
+  --card-head-pad-y: 16px;
+  --card-gap: 16px;
+  --card-stack: 12px;
+  --card-icon: 40px;
+  --card-metric-value: 24px;
+  --section-pad-y: 56px;
+  --section-head-gap: 28px;
+  --type-section-title: 24px;
+  --type-card-title: 18px;
+  --type-lede: 17px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --card-pad: 24px;
+    --card-head-pad-y: 18px;
+    --card-gap: 20px;
+    --card-metric-value: 28px;
+    --section-pad-y: 72px;
+    --section-head-gap: 36px;
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --type-section-title: 30px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --card-gap: 24px;
+    --section-pad-y: 96px;
+    --section-head-gap: 44px;
+  }
+}
+
+.dark {
+  /* Profile picture fallback colours (QF-4183): Avatar picks pair N from the person's stable id. */
+  --avatar-1-bg: #14532d; --avatar-1-fg: #bbf7d0;
+  --avatar-2-bg: #1e3a8a; --avatar-2-fg: #bfdbfe;
+  --avatar-3-bg: #4c1d95; --avatar-3-fg: #ddd6fe;
+  --avatar-4-bg: #881337; --avatar-4-fg: #fecdd3;
+  --avatar-5-bg: #78350f; --avatar-5-fg: #fde68a;
+  --avatar-6-bg: #134e4a; --avatar-6-fg: #99f6e4;
+  --avatar-7-bg: #7c2d12; --avatar-7-fg: #fed7aa;
+  --avatar-8-bg: #334155; --avatar-8-fg: #e2e8f0;
+  --parent-page: #111214;
+  --parent-surface: #18191b;
+  --parent-elevated: #202124;
+  --parent-ink: #eeefed;
+  --parent-muted: #b1b6b3;
+  --parent-quiet: #9ca49e;
+  --parent-line: #303437;
+  --parent-hero-tint: oklch(35% 0.032 170 / 0.27);
+  --parent-accent-text-lightness: 80%;
+  --parent-accent-strong-lightness: 74%;
+  --parent-accent-surface-lightness: 22%;
+  --parent-accent-surface-chroma: 0.016;
+  --parent-accent-medium-lightness: 72%;
+  --parent-accent-action-lightness: 83%;
+  --parent-accent-border-lightness: 42%;
+  --wf-logo-green: #19a74b;
+  --wf-logo-green-dark: #7ee2a8;
+  --wf-logo-green-soft: #111318;
+  --wf-ink: #f4f6f8;
+  --wf-muted: #a6adba;
+  --wf-surface: #090a0d;
+  --wf-border: #2a2f37;
+
+  --brand: #5edb8a;
+  --brand-rgb: 94, 219, 138;
+  --brand-dark: #7ee2a8;
+  --brand-light: #14161b;
+  --brand-subtle: #111318;
+
+  --bg-page: #050607;
+  --bg-surface: #0b0c0f;
+  --bg-elevated: #111318;
+  --bg-subtle: #14161b;
+  --bg-hover: #1b1e25;
+
+  --text-primary: #f4f6f8;
+  --text-secondary: #c8cdd5;
+  --text-tertiary: #9aa3af;
+  --text-muted: #9aa3af;
+  --text-disabled: #6f7785;
+  --text-placeholder: #858e9c;
+  --text-inverse: #050607;
+  --text-brand: #8be9ad;
+  --text-link: #8be9ad;
+  --text-success: #86efac;
+  --text-warning: #facc15;
+  --text-danger: #fca5a5;
+  --text-info: #93c5fd;
+  --text-on-brand: #ffffff;
+  --dashboard-green-action-text: #ffffff;
+
+  --button-primary-bg: #126a37;
+  --button-primary-hover: #0e5a2e;
+  --button-primary-fg: var(--dashboard-green-action-text);
+  --wf-action-green: #126a37;
+  --wf-action-green-hover: #0e5a2e;
+  --wf-action-green-border: #0d552c;
+  --wf-action-green-fg: var(--dashboard-green-action-text);
+  --document-action-bg: var(--wf-action-green);
+  --document-action-hover: var(--wf-action-green-hover);
+  --document-action-border: var(--wf-action-green-border);
+  --document-action-fg: var(--wf-action-green-fg);
+
+  --status-success-bg: rgba(34, 197, 94, 0.16);
+  --status-success-border: rgba(134, 239, 172, 0.45);
+  --status-warning-bg: rgba(245, 158, 11, 0.16);
+  --status-warning-border: rgba(250, 204, 21, 0.45);
+  --status-danger-bg: rgba(239, 68, 68, 0.16);
+  --status-danger-border: rgba(252, 165, 165, 0.45);
+  --status-info-bg: rgba(59, 130, 246, 0.16);
+  --status-info-border: rgba(147, 197, 253, 0.45);
+
+  --border-default: #2a2f37;
+  /* QF-2295: about 3:1 against the dark page. */
+  --border-strong: #5a6474;
+  --border-subtle: #1b1f27;
+  --border-brand: #5edb8a;
+  --focus-ring: #5edb8a;
+  --shadow-hard: rgba(0, 0, 0, 0.35);
+  --action-danger-base: #111111;
+  --overlay-ink: #000000;
+  --mask-solid: #000000;
+  --provider-google-blue: #4285F4;
+  --provider-google-green: #34A853;
+  --provider-google-yellow: #FBBC05;
+  --provider-google-red: #EA4335;
+  --support-staff-border: rgba(134, 239, 172, 0.45);
+  --support-staff-bubble-border: rgba(134, 239, 172, 0.45);
+  --support-staff-bubble-bg: rgba(34, 197, 94, 0.16);
+  --support-staff-avatar-bg: rgba(34, 197, 94, 0.16);
+  --support-customer-avatar-border: rgba(134, 239, 172, 0.35);
+  --shadow-command-palette: 0 24px 48px rgba(0, 0, 0, 0.48);
+  --shadow-composer: 0 18px 38px rgba(0, 0, 0, 0.48);
+  --pdf-page-surface: #ffffff;
+  --shadow-pdf-preview: 0 4px 20px rgba(0, 0, 0, 0.48);
+  --shadow-pdf-preview-skeleton: none;
+  --pdf-highlight-yellow: rgba(250, 204, 21, 0.42);
+  --pdf-highlight-green: rgba(52, 211, 153, 0.36);
+  --pdf-highlight-blue: rgba(56, 189, 248, 0.34);
+  --pdf-highlight-purple: rgba(167, 139, 250, 0.34);
+  --pdf-highlight-orange: rgba(251, 146, 60, 0.36);
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-light: var(--brand-light);
+  --color-brand-subtle: var(--brand-subtle);
+
+  --color-page: var(--bg-page);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-subtle: var(--bg-subtle);
+  --color-hover: var(--bg-hover);
+
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-tertiary: var(--text-tertiary);
+  --color-muted: var(--text-muted);
+  --color-disabled: var(--text-disabled);
+  --color-placeholder: var(--text-placeholder);
+  --color-inverse: var(--text-inverse);
+  --color-text-brand: var(--text-brand);
+  --color-link: var(--text-link);
+  --color-success: var(--text-success);
+  --color-warning: var(--text-warning);
+  --color-danger: var(--text-danger);
+  --color-info: var(--text-info);
+
+  --color-default: var(--border-default);
+  --color-strong: var(--border-strong);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+}
+
+/* QF-8620: on the customer site (not the private admin app, not employee-portal pages) every Tailwind radius
+   token is the site radius, so rounded-sm/md/lg/xl/2xl/3xl match the public site's actions. Circles
+   (rounded-full) are unchanged. */
+html[data-app="site"]:not(:has([data-wf-portal])) {
+  --radius-xs: var(--wf-control-radius);
+  --radius-sm: var(--wf-control-radius);
+  --radius-md: var(--wf-control-radius);
+  --radius-lg: var(--wf-control-radius);
+  --radius-xl: var(--wf-control-radius);
+  --radius-2xl: var(--wf-control-radius);
+  --radius-3xl: var(--wf-control-radius);
+  --radius-4xl: var(--wf-control-radius);
+  --wf-picker-radius: var(--wf-control-radius);
+  --wf-picker-panel-radius: var(--wf-control-radius);
+}

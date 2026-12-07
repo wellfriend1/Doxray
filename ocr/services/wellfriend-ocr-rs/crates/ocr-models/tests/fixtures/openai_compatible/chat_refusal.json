@@ -1,0 +1,8 @@
+{
+  "id": "chatcmpl-fixture3",
+  "object": "chat.completion",
+  "created": 1793361600,
+  "model": "vision-model-1",
+  "choices": [{"index": 0, "message": {"role": "assistant", "content": null, "refusal": "I can't help with that."}, "finish_reason": "stop"}],
+  "usage": {"prompt_tokens": 1500, "completion_tokens": 8, "total_tokens": 1508}
+}

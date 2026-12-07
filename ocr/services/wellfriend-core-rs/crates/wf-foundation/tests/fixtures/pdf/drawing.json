@@ -1,0 +1,231 @@
+[
+ {
+  "op": "font",
+  "name": "Helvetica"
+ },
+ {
+  "op": "font",
+  "name": "Helvetica-Bold"
+ },
+ {
+  "op": "png",
+  "file": "alpha.png"
+ },
+ {
+  "op": "png",
+  "file": "opaque.png"
+ },
+ {
+  "op": "page",
+  "size": [
+   595.28,
+   841.89
+  ]
+ },
+ {
+  "op": "rect",
+  "page": 0,
+  "x": 0,
+  "y": 0,
+  "width": 595.28,
+  "height": 841.89,
+  "color": [
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "op": "image",
+  "page": 0,
+  "image": 0,
+  "x": 48,
+  "y": 756,
+  "width": 38,
+  "height": 38
+ },
+ {
+  "op": "text",
+  "page": 0,
+  "text": "Wellfriend",
+  "x": 98,
+  "y": 786,
+  "font": 1,
+  "size": 20,
+  "color": [
+   0.063,
+   0.082,
+   0.067
+  ]
+ },
+ {
+  "op": "text",
+  "page": 0,
+  "text": "Café € 5 – (paren) \\ back",
+  "x": 48.1,
+  "y": 760.2,
+  "font": 0,
+  "size": 9.6,
+  "color": [
+   0.34,
+   0.37,
+   0.34
+  ]
+ },
+ {
+  "op": "text",
+  "page": 0,
+  "text": "tab\there\nsecond line\r\nthird",
+  "x": 48,
+  "y": 700,
+  "font": 0,
+  "size": 8.2,
+  "color": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "op": "rect",
+  "page": 0,
+  "x": 48,
+  "y": 594,
+  "width": 499,
+  "height": 82,
+  "color": [
+   1,
+   0.996,
+   0.984
+  ],
+  "borderColor": [
+   0.9,
+   0.87,
+   0.8
+  ],
+  "borderWidth": 0.65
+ },
+ {
+  "op": "rect",
+  "page": 0,
+  "x": 10,
+  "y": 10,
+  "width": 20,
+  "height": 20,
+  "borderColor": [
+   0.074,
+   0.498,
+   0.224
+  ],
+  "borderWidth": 0.45
+ },
+ {
+  "op": "rect",
+  "page": 0,
+  "x": 40,
+  "y": 10,
+  "width": 20,
+  "height": 20,
+  "color": [
+   0.947,
+   0.975,
+   0.949
+  ],
+  "borderColor": [
+   0.074,
+   0.498,
+   0.224
+  ]
+ },
+ {
+  "op": "line",
+  "page": 0,
+  "start": [
+   48,
+   64
+  ],
+  "end": [
+   547,
+   64
+  ],
+  "thickness": 0.45,
+  "color": [
+   0.9,
+   0.87,
+   0.8
+  ]
+ },
+ {
+  "op": "page",
+  "size": [
+   300,
+   400.5
+  ]
+ },
+ {
+  "op": "text",
+  "page": 1,
+  "text": "Page 2 of 2",
+  "x": 485.664,
+  "y": 45,
+  "font": 1,
+  "size": 8.2,
+  "color": [
+   0.043,
+   0.341,
+   0.184
+  ]
+ },
+ {
+  "op": "image",
+  "page": 1,
+  "image": 1,
+  "x": 10,
+  "y": 10,
+  "width": 50,
+  "height": 40
+ },
+ {
+  "op": "image",
+  "page": 1,
+  "image": 0,
+  "x": 70,
+  "y": 10,
+  "width": 5,
+  "height": 4
+ },
+ {
+  "op": "line",
+  "page": 1,
+  "start": [
+   0.30000000000000004,
+   1e-7
+  ],
+  "end": [
+   123456789012,
+   5e+21
+  ],
+  "thickness": 1,
+  "color": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "op": "title",
+  "value": "Wellfriend invoice WF-2026 é"
+ },
+ {
+  "op": "subject",
+  "value": "Wellfriend invoice"
+ },
+ {
+  "op": "creator",
+  "value": "Wellfriend"
+ },
+ {
+  "op": "producer",
+  "value": "Wellfriend"
+ }
+]

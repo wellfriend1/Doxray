@@ -1,0 +1,6 @@
+{
+  "output": {"message": {"role": "assistant", "content": [{"text": "# ACME Ltd\n\nTotal: 42.00"}]}},
+  "stopReason": "end_turn",
+  "usage": {"inputTokens": 2100, "outputTokens": 30, "totalTokens": 2130, "cacheReadInputTokens": 0, "cacheWriteInputTokens": 0},
+  "metrics": {"latencyMs": 812}
+}

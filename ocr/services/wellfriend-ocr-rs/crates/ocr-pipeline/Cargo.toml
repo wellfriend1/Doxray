@@ -1,0 +1,45 @@
+[package]
+name = "ocr-pipeline"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The OCR page pipeline: triage, region-anchored read, tiling, verify, consensus, alignment, tables, forms, confidence and Extract (plan §6)."
+
+[features]
+# `testing`: the ground-truth model (`ocr_pipeline::testing`) for the
+# pipeline's tests, `wellfriend-ocr run --mock-truth` and the worker's
+# end-to-end test. No provider is reached through it.
+testing = []
+
+[dependencies]
+ocr-core.workspace = true
+ocr-models = { path = "../ocr-models" }
+ocr-raster.workspace = true
+ocr-vision.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+rayon.workspace = true
+image.workspace = true
+unicode-segmentation.workspace = true
+unicode-normalization = "0.1.26"
+# Combining marks take no advance in the aligner's width fits.
+unicode-general-category = "1.1.0"
+# Dictionary word breaks for Thai, Lao, Khmer and Myanmar (the aligner,
+# plan §6.8); compiled data only, no LSTM models.
+icu_segmenter = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "sync", "time"] }
+
+[dev-dependencies]
+ocr-pipeline = { path = ".", features = ["testing"] }
+ocr-eval = { path = "../ocr-eval" }
+ocr-render = { path = "../ocr-render" }
+ocr-intake = { workspace = true }
+ocr-raster = { workspace = true, features = ["fixtures"] }
+lopdf.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }

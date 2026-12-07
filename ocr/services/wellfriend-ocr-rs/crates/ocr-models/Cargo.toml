@@ -1,0 +1,28 @@
+[package]
+name = "ocr-models"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "OCR model layer: the VisionModel trait, provider adapters, routing, scheduler, retries, cost guard and response cache (docs/ocr/rust-engine-plan.md §5)."
+
+[dependencies]
+ocr-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+hex.workspace = true
+async-trait = "0.1.92"
+base64 = "0.22.1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+hmac = "0.12.1"
+jsonschema = { version = "=0.58.6", default-features = false }
+lru = "0.16.4"
+reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls-native-roots"] }
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "time", "sync"] }
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net"] }

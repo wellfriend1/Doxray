@@ -1,0 +1,67 @@
+{
+  "baselineCommit": "357ef86e157c1013f9fc97f39d5aeddf1eb4356e",
+  "candidateCommit": "aa76eb5a5c1f4f43af38ac0259086e4c7869cd77",
+  "environment": "Four effective cores, development Cloud workspace",
+  "baselineEntryPoint": "wellfriendpdf parse --format markdown",
+  "candidateEntryPoint": "ContentEngine::parse_document followed by Document::to_markdown",
+  "candidateBuild": "Release Cargo profile with the engine package optimization level set to 0, linked into a local probe",
+  "corpus": "extraction-benchmark digital documents with nonempty text labels",
+  "measurements": {
+    "figure": {
+      "before": {
+        "cer": 0.0,
+        "char_accuracy": 1.0,
+        "wer": 0.0,
+        "word_accuracy": 1.0
+      },
+      "after": {
+        "cer": 0.0,
+        "char_accuracy": 1.0,
+        "wer": 0.0,
+        "word_accuracy": 1.0
+      }
+    },
+    "paper": {
+      "before": {
+        "cer": 0.006993006993006993,
+        "char_accuracy": 0.993006993006993,
+        "wer": 0.0,
+        "word_accuracy": 1.0
+      },
+      "after": {
+        "cer": 0.006993006993006993,
+        "char_accuracy": 0.993006993006993,
+        "wer": 0.0,
+        "word_accuracy": 1.0
+      }
+    },
+    "report_multicol": {
+      "before": {
+        "cer": 0.3503184713375796,
+        "char_accuracy": 0.6496815286624205,
+        "wer": 0.4339622641509434,
+        "word_accuracy": 0.5660377358490566
+      },
+      "after": {
+        "cer": 0.01910828025477707,
+        "char_accuracy": 0.9808917197452229,
+        "wer": 0.0,
+        "word_accuracy": 1.0
+      }
+    },
+    "tables": {
+      "before": {
+        "cer": 0.0,
+        "char_accuracy": 1.0,
+        "wer": 0.0,
+        "word_accuracy": 1.0
+      },
+      "after": {
+        "cer": 0.0,
+        "char_accuracy": 1.0,
+        "wer": 0.0,
+        "word_accuracy": 1.0
+      }
+    }
+  }
+}

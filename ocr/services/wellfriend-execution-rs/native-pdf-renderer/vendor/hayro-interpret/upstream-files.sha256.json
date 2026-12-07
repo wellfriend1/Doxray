@@ -1,0 +1,214 @@
+{
+  "package": "hayro-interpret",
+  "version": "0.7.0",
+  "archiveSha256": "f2613d0406898995042d0794c4245b2f2fba1246490c8ac593769bba6551129d",
+  "files": [
+    {
+      "file": "Cargo.lock",
+      "sha256": "a8a0e3460e43e7305385c01c3060ed34e4fdf13495d61b8a6bd1314d8a1c91a1"
+    },
+    {
+      "file": "Cargo.toml",
+      "sha256": "cfca181d06b3396365b2e2656a190c19b6e7807a66fcbcbcb6c67b94d9915e55"
+    },
+    {
+      "file": "examples/extract_html.rs",
+      "sha256": "fd287b7eab4fb1f1efa5a7107342e7466e8e008c088fe528797ecddf10d5d133"
+    },
+    {
+      "file": "examples/extract_images.rs",
+      "sha256": "44ac19abe75918ac3a2a22dbe019091be97bb7a08ab2b7323bcbcc5151f86d1b"
+    },
+    {
+      "file": "src/cache.rs",
+      "sha256": "2be0c2d377fdd75618268beebc51afd0797f1c39f13ed9767a076bdd9012205b"
+    },
+    {
+      "file": "src/color.rs",
+      "sha256": "b73733769b4c4725f9e70ddebd2402535d3cae872e10aae676e5479a9f76ae2f"
+    },
+    {
+      "file": "src/context.rs",
+      "sha256": "0bcb2b4a5e2e971c4788fa6ae40c72ca0e9f3bbf977dd2224079de44d93a835e"
+    },
+    {
+      "file": "src/convert.rs",
+      "sha256": "a361962285ef6153b4c10f75c8c7e31a2267b12481f85e5ff520915e79a6f0ba"
+    },
+    {
+      "file": "src/device.rs",
+      "sha256": "42c4be26b0a62ef7851c709f11c40c5c630a869646cca340592c86fc7fcc7f91"
+    },
+    {
+      "file": "src/encode.rs",
+      "sha256": "41908c134c08be81503ec9ed2b63c49dc06d1a509b8dc6921ece10358a4f4de3"
+    },
+    {
+      "file": "src/lib.rs",
+      "sha256": "85be3d9bf1e1b54260595295eb69f627648dcd0d02d49da072c34757558e2679"
+    },
+    {
+      "file": "src/log.rs",
+      "sha256": "f5cbe9ee0319d1770e1a12dee4af754937effb3b6fe1780f687f2ff57bbf60e1"
+    },
+    {
+      "file": "src/ocg.rs",
+      "sha256": "3f18f8fe93626459d2a87c061df351a4de4c280ff564fa5cd3ff8f41bda399a5"
+    },
+    {
+      "file": "src/pattern.rs",
+      "sha256": "7bb17e51eb025ab0ccd09f60b7b634af4daeb1dd415dde500b60505bc3e29725"
+    },
+    {
+      "file": "src/shading.rs",
+      "sha256": "ba1e38b602fda77cad91150cf804770dad72b757edbcfaedf50959e15e87f42a"
+    },
+    {
+      "file": "src/soft_mask.rs",
+      "sha256": "940da3570de2bdf7454be22af46aa49ca5915f9bf58b4bda77c543188c50dff2"
+    },
+    {
+      "file": "src/types.rs",
+      "sha256": "0e66569b8a7dc243b0a384cf1d3615ca62bf660b5324236f2594609bdfddfd46"
+    },
+    {
+      "file": "src/util.rs",
+      "sha256": "236c0316abe8aa2ddd37b71f04ebd2ec35fb6a03db8476c3a78fb33b8c953718"
+    },
+    {
+      "file": "src/x_object.rs",
+      "sha256": "580275008f1cc38239ea6a9fdc4a20ab5e7a7005c14411477c0218a342199b2d"
+    },
+    {
+      "file": "src/font/blob.rs",
+      "sha256": "c0a93e4f81b587543eb4a25baf423374a5d687e542d3e1ce9c283d31912efcbf"
+    },
+    {
+      "file": "src/font/cid.rs",
+      "sha256": "35f39bd7fe5f346c55a3240a47f17da61f51dacc2401d497da0967d167ef410a"
+    },
+    {
+      "file": "src/font/glyph_simulator.rs",
+      "sha256": "cc845d34c445e32d7fb63b113dd52c6f95be88c86331ebb25ded3d90bb50316f"
+    },
+    {
+      "file": "src/font/mod.rs",
+      "sha256": "c7c16f3e6661d089f3a9d695f2f3e404e4d6234532e1b707e88e3d4c98d2a959"
+    },
+    {
+      "file": "src/font/outline.rs",
+      "sha256": "2462d9ae4008c620afb47103bfa55362e75d84a28cb418240439b147de4ada8c"
+    },
+    {
+      "file": "src/font/standard_font.rs",
+      "sha256": "fa44eb995a94c52ac20498e158b84663aa237a6fc9e696491d84011654b0c3ff"
+    },
+    {
+      "file": "src/font/true_type.rs",
+      "sha256": "689b280fda639f38cdb8935a344f764d40a94bb827947f4179f0efa451ea571b"
+    },
+    {
+      "file": "src/font/type1.rs",
+      "sha256": "5779b825fa6a5589978ed5b30910b7af0986ace42bac4e3652f7975a479874d4"
+    },
+    {
+      "file": "src/font/type3.rs",
+      "sha256": "876ed33a0646226327c8dd6904e07e5225ba1fabd2f96f14a4e3fc98286dee44"
+    },
+    {
+      "file": "src/function/mod.rs",
+      "sha256": "c99a8e88072969044154e3089071bb751aef36811fe637636a1c27340196f142"
+    },
+    {
+      "file": "src/function/type0.rs",
+      "sha256": "a219d8db6d4b421aa932b7f4c4fa05dcff52e70113e4468ea2f1a5688bee43f0"
+    },
+    {
+      "file": "src/function/type2.rs",
+      "sha256": "93fc9da845ad3f4090846a49a49ab2de1e3bda74ee4f6f2d039c2043de8237c5"
+    },
+    {
+      "file": "src/function/type3.rs",
+      "sha256": "cb127947ea5ecc2e0b262ceec081fe321f829e12204cd7961ed1c9e48eef1133"
+    },
+    {
+      "file": "src/function/type4.rs",
+      "sha256": "65ce22688d6ecd9397f0992f6ac6aad0f4488e7fa6bdff7b987b04a8c2cdc9ec"
+    },
+    {
+      "file": "src/interpret/mod.rs",
+      "sha256": "049ea089fe180e5990530f5b3514dcd8e1af47233635108f72ee793462d521dd"
+    },
+    {
+      "file": "src/interpret/path.rs",
+      "sha256": "2da01f3c5e0d2eb0cd90b9d3091f3c6414736445979547e4934db0aa0d474a3a"
+    },
+    {
+      "file": "src/interpret/state.rs",
+      "sha256": "dce778291b13f6df83c8c13aee22f60edd033ec9f7d89309ef148d46d3ba9814"
+    },
+    {
+      "file": "src/interpret/text.rs",
+      "sha256": "e35b823dfb20d1ee34dd18f87495df08288a7341d5542983f9f992f8ddbedfe1"
+    },
+    {
+      "file": "src/font/generated/glyph_names.rs",
+      "sha256": "3ae9e18c10206ce893c50572c6a121db69c3f7f7c0f75ea9607b41b4c5d3dc4b"
+    },
+    {
+      "file": "src/font/generated/mac_expert.rs",
+      "sha256": "8cee2c1e4957248931f35a813588417b34d6728e24d141e8023044f1bd33c157"
+    },
+    {
+      "file": "src/font/generated/mac_os_roman.rs",
+      "sha256": "5c605359a58cedb98e9c68e09d0efab20b3298f78165bd6fa5448a95a2ffecb1"
+    },
+    {
+      "file": "src/font/generated/mac_roman.rs",
+      "sha256": "0451e6ed0659cda339ef2202f1e4782cac0c4e3ec819446b33c8c5b47575c8e3"
+    },
+    {
+      "file": "src/font/generated/metrics.rs",
+      "sha256": "2ec9e608573eda459de1e1d9bda3bb494315e36bee885acc88912a11fe0caa41"
+    },
+    {
+      "file": "src/font/generated/mod.rs",
+      "sha256": "1f462b95c1b427704f34bbe42caca37134c14e0654b85f107a442b8bcc819773"
+    },
+    {
+      "file": "src/font/generated/standard.rs",
+      "sha256": "9094acd2e4b0404104b48b46b28b34bf2a35ae938685ab4a4d2e17ab26bc999e"
+    },
+    {
+      "file": "src/font/generated/symbol.rs",
+      "sha256": "3b0b7cc198c484fed14c867f033b82ff51257380dcaa72add3e87cd800afe615"
+    },
+    {
+      "file": "src/font/generated/win_ansi.rs",
+      "sha256": "b9e4d4251a7c478c56c07ea445ebf179de6c0cbde1f50dff2b9ef9f3ae7f2139"
+    },
+    {
+      "file": "src/font/generated/zapf_dings.rs",
+      "sha256": "b3ef29c609b22be4119b4f21a847c9bb7450e2d0155889d9590bca3835d0aba3"
+    },
+    {
+      "file": "LICENSE-APACHE",
+      "sha256": "0cec06e0e55fbc3dc5cee4fca9b607f66cb8f4e4dbcf3b3c013594dd156732e9"
+    },
+    {
+      "file": "LICENSE-MIT",
+      "sha256": "51b50e6120c344dcc146bbd6375ca1c78e079d97c8bea76e67a53d6ff0efebac"
+    },
+    {
+      "file": "README.md",
+      "sha256": "08f5ca628e07c0712f5fd0292415691e0917ed14578833d1a9ce5a5505aa8831"
+    }
+  ],
+  "initialPrototypeModifiedFiles": [
+    "Cargo.toml",
+    "src/font/outline.rs",
+    "src/font/standard_font.rs",
+    "src/font/type1.rs",
+    "src/interpret/text.rs"
+  ]
+}

@@ -1,0 +1,63 @@
+[package]
+name = "wf-foundation"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+flate2 = "1"
+axum.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util"] }
+http.workspace = true
+http-body-util.workspace = true
+bytes.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+chrono.workspace = true
+hmac.workspace = true
+sha2.workspace = true
+base64.workspace = true
+rand.workspace = true
+uuid.workspace = true
+percent-encoding.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+redis.workspace = true
+cuid = "1"
+url = "2"
+# Linear-time multipart boundary search (WF-52).
+memchr = "2"
+# The browser-form security check (`human_check`, Cloudflare Turnstile siteverify).
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
+async-trait = "0.1"
+# The stitched reader of delta versions (`storage::stitched`, QF-2525).
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+aws-sdk-s3 = { version = "1.122", default-features = false, features = ["rt-tokio", "default-https-client"] }
+aes-gcm = "0.10.3"
+md-5 = "0.10.6"
+hex = "0.4.3"
+zeroize = "1.8"
+icu_collator = "2.1"
+libc = "0.2"
+ryu-js = "1"
+regex = "1"
+unicode-normalization = "0.1"
+unicode-security = "0.1"
+# pdf-lib reproduction (`pdf`): pako 1.0.11 is a port of zlib 1.2.8, whose
+# level-6 output the bundled C zlib reproduces byte for byte; zlib-rs and
+# miniz_oxide do not. V8's Math.sin is fdlibm's (`libm`).
+libz-sys = { version = "1", features = ["static"] }
+libm = "0.2.16"
+png = "0.18"
+lettre = { version = "0.11.24", default-features = false, features = ["builder", "smtp-transport", "pool", "tokio1", "tokio1-rustls", "rustls-tls"] }
+
+[dev-dependencies]
+tempfile = "3.20"
+# The error reference capture layer test (`error_events`).
+tower.workspace = true
+# The production envelope key service, run in-process on a real Unix socket
+# by tests/envelope_encryption.rs (QF-2120).
+wf-envelope-key-service = { path = "../wf-envelope-key-service" }

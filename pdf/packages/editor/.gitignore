@@ -1,0 +1,5 @@
+node_modules/
+dist/
+demo/dist/
+demo/public/
+.test-build/

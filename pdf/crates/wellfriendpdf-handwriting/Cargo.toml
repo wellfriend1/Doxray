@@ -1,0 +1,14 @@
+[package]
+name = "wellfriendpdf-handwriting"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT"
+publish = false
+description = "Handwriting cloning: learns a writer's hand from a few lines of ink and writes new text in it (raster and vector), with texture-aware erase for in-place edits, signature refusal and provenance. Pure Rust, no dependencies, wasm-ready C ABI."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+

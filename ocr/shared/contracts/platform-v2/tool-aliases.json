@@ -1,0 +1,81 @@
+{
+  "$comment": "Deprecated tool ids that keep working (batch 11, owner decision of 2026-11-13). Each alias is rewritten to its tool before admission, in this order: `rename` moves an option to the tool's name for it, `values` maps a renamed option's old spellings, `drop` removes options the tool does not take, `set` fixes options the alias implies (they win over the caller's) and `defaults` fill options the caller left out. Read by wf-platform-server (POST /api/v2/document-operations, chains, Studio runs), the MCP server (document_process), the tools service (developer API jobs), the SDK and docs generators (scripts/generate-sdk-tool-catalog.mjs) and the website (old /tools URLs redirect with 308 to `page`).",
+  "schemaVersion": 1,
+  "deprecatedOn": "2026-11-13",
+  "aliases": {
+    "html-to-pdf": {
+      "toolId": "web-capture",
+      "rename": { "oneLongPage": "fullPage" },
+      "set": { "source": "html", "output": "pdf" },
+      "defaults": {},
+      "drop": [],
+      "page": "/tools/convert/web-capture",
+      "pageQuery": "source=html&output=pdf"
+    },
+    "url-to-pdf": {
+      "toolId": "web-capture",
+      "rename": { "oneLongPage": "fullPage" },
+      "set": { "source": "url", "output": "pdf" },
+      "defaults": {},
+      "drop": [],
+      "page": "/tools/convert/web-capture",
+      "pageQuery": "source=url&output=pdf"
+    },
+    "html-to-image": {
+      "toolId": "web-capture",
+      "rename": { "mode": "source", "outputFormat": "output" },
+      "values": { "output": { "jpg": "jpeg" } },
+      "set": {},
+      "defaults": { "source": "html", "output": "png", "delayMs": 250 },
+      "drop": [],
+      "page": "/tools/convert/web-capture",
+      "pageQuery": "output=png"
+    },
+    "pdfa-validation": {
+      "toolId": "check-pdf",
+      "rename": {},
+      "set": { "checkPdfa": true, "checkPdfua": false, "checkSignatures": false, "reportShape": "pdfa" },
+      "defaults": {},
+      "drop": [],
+      "page": "/tools/pdf/check-pdf",
+      "pageQuery": "checks=pdfa"
+    },
+    "pdfua-validation": {
+      "toolId": "check-pdf",
+      "rename": {},
+      "set": { "checkPdfa": false, "checkPdfua": true, "checkSignatures": false, "reportShape": "pdfua" },
+      "defaults": {},
+      "drop": [],
+      "page": "/tools/pdf/check-pdf",
+      "pageQuery": "checks=pdfua"
+    },
+    "pdf-signature-validation": {
+      "toolId": "check-pdf",
+      "rename": {},
+      "set": { "checkPdfa": false, "checkPdfua": false, "checkSignatures": true, "reportShape": "signatures" },
+      "defaults": {},
+      "drop": [],
+      "page": "/tools/pdf/check-pdf",
+      "pageQuery": "checks=signatures"
+    },
+    "linearize-pdf": {
+      "toolId": "compress-pdf",
+      "rename": {},
+      "set": { "fastWebView": true },
+      "defaults": { "profile": "aggressive_lossless" },
+      "drop": ["compress"],
+      "page": "/tools/compress",
+      "pageQuery": "fastWebView=1"
+    },
+    "compress-image": {
+      "toolId": "compress-pdf",
+      "rename": { "preset": "profile" },
+      "values": { "profile": { "high-quality": "best", "recommended": "medium", "smaller": "aggressive_max", "aggressive-lossless": "aggressive_lossless", "aggressive-max": "aggressive_max" } },
+      "set": {},
+      "defaults": {},
+      "drop": ["quality"],
+      "page": "/tools/compress",
+      "pageQuery": ""
+    }
+  }
+}

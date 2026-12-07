@@ -1,0 +1,57 @@
+[package]
+name = "ocr-worker"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The OCR job worker (wellfriend-ocr-worker): leases OCR tasks, runs intake and pages through the PageEngine seam (the ocr-pipeline engine), settles each page through wf-ocr's lifecycle, renders and stores outputs, runs the sweepers."
+
+[features]
+# `service` is the long-running worker (Postgres, object storage, wf-ocr).
+# Without it the crate is only the engine seam (`engine`, `pipeline`,
+# `output`), which the local CLI uses without linking the service stack.
+default = ["service"]
+service = ["dep:wf-ocr", "dep:wf-foundation", "dep:ocr-store", "dep:sqlx", "dep:chrono", "dep:tracing-subscriber", "dep:bytes", "dep:libc", "tokio/signal", "tokio/process", "tokio/io-util"]
+
+[[bin]]
+name = "wellfriend-ocr-worker"
+path = "src/main.rs"
+required-features = ["service"]
+
+[dependencies]
+ocr-core.workspace = true
+ocr-intake.workspace = true
+ocr-raster.workspace = true
+ocr-models = { path = "../ocr-models" }
+ocr-pipeline = { path = "../ocr-pipeline" }
+ocr-render = { path = "../ocr-render" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+async-trait = "0.1.92"
+rayon.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tracing = "0.1"
+# service
+ocr-store = { path = "../ocr-store", optional = true }
+wf-ocr = { path = "../../../wellfriend-core-rs/crates/wf-ocr", optional = true }
+wf-foundation = { path = "../../../wellfriend-core-rs/crates/wf-foundation", optional = true }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "chrono", "json"], optional = true }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"], optional = true }
+bytes = { version = "1", optional = true }
+# Stage children: rlimits and the parent-death signal (src/sandbox.rs).
+libc = { version = "0.2", optional = true }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "json"], optional = true }
+
+[dev-dependencies]
+ocr-raster = { workspace = true, features = ["fixtures"] }
+# The database tests drive the queue's database clock (`wf_ocr::queue::test_clock`);
+# never a normal dependency's feature (wf-ocr tests/isolation.rs).
+wf-ocr = { path = "../../../wellfriend-core-rs/crates/wf-ocr", features = ["test-clock"] }
+# The ground-truth model for the end-to-end worker test.
+ocr-pipeline = { path = "../ocr-pipeline", features = ["testing"] }
+ocr-eval = { path = "../ocr-eval" }
+# Reading the CSV bundles the worker writes.
+zip.workspace = true

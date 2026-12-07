@@ -1,0 +1,31 @@
+[package]
+name = "ocr-cli"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "wellfriend-ocr: runs intake, the engine and the renderers locally on files (debugging, golden-set runs through ocr-eval --engine-cmd)."
+
+[[bin]]
+name = "wellfriend-ocr"
+path = "src/main.rs"
+
+[dependencies]
+ocr-core.workspace = true
+ocr-intake.workspace = true
+ocr-models = { path = "../ocr-models" }
+ocr-render = { path = "../ocr-render" }
+# The engine seam only: no database, object storage or wf-ocr.
+ocr-worker = { path = "../ocr-worker", default-features = false }
+# `testing`: the ground-truth model behind `--mock-truth`.
+ocr-pipeline = { path = "../ocr-pipeline", features = ["testing"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+
+[dev-dependencies]
+ocr-raster = { workspace = true, features = ["fixtures"] }
+ocr-eval = { path = "../ocr-eval" }
+# Reads the CSV archive an Extract run with --shaping writes.
+zip.workspace = true

@@ -1,0 +1,25 @@
+[package]
+name = "doxray"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[dependencies]
+ocr-core = { path = "ocr/services/wellfriend-ocr-rs/crates/ocr-core" }
+ocr-intake = { path = "ocr/services/wellfriend-ocr-rs/crates/ocr-intake" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+wellfriendpdf-engine = { path = "pdf/crates/engine", default-features = false, features = ["extract", "render"] }
+
+[patch.crates-io]
+hayro-jbig2 = { path = "pdf/vendor/hayro-jbig2" }
+lopdf = { path = "ocr/services/wellfriend-execution-rs/vendor/lopdf-unlock" }
+hayro = { path = "ocr/services/wellfriend-execution-rs/native-pdf-renderer/vendor/hayro" }
+hayro-interpret = { path = "ocr/services/wellfriend-execution-rs/native-pdf-renderer/vendor/hayro-interpret" }
+hayro-syntax = { path = "ocr/services/wellfriend-execution-rs/native-pdf-renderer/vendor/hayro-syntax" }
+vello_common = { path = "ocr/services/wellfriend-execution-rs/native-pdf-renderer/vendor/vello_common" }
+vello_cpu = { path = "ocr/services/wellfriend-execution-rs/native-pdf-renderer/vendor/vello_cpu" }
+zune-jpeg = { path = "ocr/services/wellfriend-execution-rs/vendor/zune-jpeg-strict" }

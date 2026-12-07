@@ -1,0 +1,209 @@
+{
+  "schema_version": "repository_professionalization.competitor_comparison.v1",
+  "method": "task_specific_no_aggregate_winner",
+  "large_real_corpus": {
+    "artifact": "benchmarks/results/real-5000/real-5000-aggregate.json",
+    "file_count": 5044,
+    "measured_tools": [
+      "wellfriend",
+      "qpdf",
+      "poppler",
+      "mupdf",
+      "pikepdf",
+      "pymupdf",
+      "pypdfium2",
+      "pdfplumber",
+      "pdfjs",
+      "pdfbox",
+      "pdfcpu",
+      "verapdf",
+      "pyhanko"
+    ],
+    "note": "Tool-specific operations differ; no aggregate winner is assigned."
+  },
+  "results": [
+    {
+      "tool": "qpdf",
+      "task": "qpdf_check",
+      "operation": "structural_check",
+      "status": "measured_comparable",
+      "median_ms": 1.6891839914023876,
+      "p95_ms": 1.7953829956240952,
+      "successes": 10,
+      "failures": 0,
+      "evidence_class": "measured_directly"
+    },
+    {
+      "tool": "qpdf",
+      "task": "qpdf_rewrite",
+      "operation": "structural_rewrite",
+      "status": "measured_comparable",
+      "median_ms": 1.7910670139826834,
+      "p95_ms": 1.8224340165033937,
+      "successes": 10,
+      "failures": 0,
+      "evidence_class": "measured_directly"
+    },
+    {
+      "tool": "Poppler pdfinfo",
+      "task": "poppler_pdfinfo",
+      "operation": "page_count",
+      "status": "measured_comparable",
+      "median_ms": 3.8583370042033494,
+      "p95_ms": 3.966359014157206,
+      "successes": 10,
+      "failures": 0,
+      "evidence_class": "measured_directly"
+    },
+    {
+      "tool": "Poppler pdftotext",
+      "task": "poppler_pdftotext",
+      "operation": "text_extraction",
+      "status": "measured_comparable",
+      "median_ms": 3.9752229931764305,
+      "p95_ms": 4.171967972069979,
+      "successes": 10,
+      "failures": 0,
+      "evidence_class": "measured_directly"
+    },
+    {
+      "tool": "pikepdf (qpdf wrapper)",
+      "task": "pikepdf_open_save",
+      "operation": "open_save",
+      "status": "measured_comparable",
+      "median_ms": 0.34725997829809785,
+      "p95_ms": 0.37985999369993806,
+      "successes": 10,
+      "failures": 0,
+      "evidence_class": "measured_directly"
+    },
+    {
+      "tool": "pypdfium2 (PDFium wrapper)",
+      "task": "pypdfium2_page_count",
+      "operation": "page_count",
+      "status": "measured_comparable",
+      "median_ms": 0.03756699152290821,
+      "p95_ms": 0.05104701267555356,
+      "successes": 10,
+      "failures": 0,
+      "evidence_class": "measured_directly"
+    },
+    {
+      "tool": "PyMuPDF (MuPDF wrapper)",
+      "task": "pymupdf_text_render",
+      "operation": "text_and_render",
+      "status": "measured_comparable",
+      "median_ms": 0.5129690398462117,
+      "p95_ms": 0.5897340015508235,
+      "successes": 10,
+      "failures": 0,
+      "evidence_class": "measured_directly"
+    },
+    {
+      "tool": "pdfplumber",
+      "task": "pdfplumber_text",
+      "operation": "text_extraction",
+      "status": "measured_comparable",
+      "median_ms": 0.668391992803663,
+      "p95_ms": 0.7241659914143384,
+      "successes": 10,
+      "failures": 0,
+      "evidence_class": "measured_directly"
+    },
+    {
+      "tool": "Adobe PDF Library / Datalogics",
+      "task": "capability_landscape",
+      "operation": "commercial SDK; documentation-only",
+      "status": "documented_not_benchmarked",
+      "evidence_class": "official_competitor_documentation"
+    },
+    {
+      "tool": "Apryse",
+      "task": "capability_landscape",
+      "operation": "commercial SDK; documentation-only",
+      "status": "documented_not_benchmarked",
+      "evidence_class": "official_competitor_documentation"
+    },
+    {
+      "tool": "Nutrient",
+      "task": "capability_landscape",
+      "operation": "commercial SDK; documentation-only",
+      "status": "documented_not_benchmarked",
+      "evidence_class": "official_competitor_documentation"
+    },
+    {
+      "tool": "Foxit PDF SDK",
+      "task": "capability_landscape",
+      "operation": "commercial SDK; documentation-only",
+      "status": "documented_not_benchmarked",
+      "evidence_class": "official_competitor_documentation"
+    },
+    {
+      "tool": "iText",
+      "task": "capability_landscape",
+      "operation": "commercial SDK/library; documentation-only",
+      "status": "documented_not_benchmarked",
+      "evidence_class": "official_competitor_documentation"
+    },
+    {
+      "tool": "veraPDF",
+      "task": "capability_landscape",
+      "operation": "standards validator; unavailable in this run",
+      "status": "unavailable",
+      "evidence_class": "unavailable_or_not_measured"
+    },
+    {
+      "tool": "PDFBox",
+      "task": "capability_landscape",
+      "operation": "Java PDF toolkit; not benchmarked in this run",
+      "status": "unavailable",
+      "evidence_class": "unavailable_or_not_measured"
+    },
+    {
+      "tool": "PDF.js",
+      "task": "capability_landscape",
+      "operation": "browser viewer; not benchmarked in this run",
+      "status": "unavailable",
+      "evidence_class": "unavailable_or_not_measured"
+    },
+    {
+      "tool": "pdfcpu",
+      "task": "capability_landscape",
+      "operation": "Go structural tool; not benchmarked in this run",
+      "status": "unavailable",
+      "evidence_class": "unavailable_or_not_measured"
+    },
+    {
+      "tool": "Tesseract/OCRmyPDF",
+      "task": "capability_landscape",
+      "operation": "OCR workflow tools; not benchmarked in this run",
+      "status": "unavailable",
+      "evidence_class": "unavailable_or_not_measured"
+    },
+    {
+      "tool": "Docling/Camelot",
+      "task": "capability_landscape",
+      "operation": "structured extraction tools; not benchmarked in this run",
+      "status": "unavailable",
+      "evidence_class": "unavailable_or_not_measured"
+    }
+  ],
+  "raw_result_file": "benchmarks/results/latest/comparator-results.json",
+  "tool_availability": {
+    "qpdf": {
+      "available": true,
+      "version": "qpdf version 12.3.2"
+    },
+    "pdfinfo": {
+      "available": true,
+      "version": "pdfinfo version 26.01.0"
+    },
+    "pdftotext": {
+      "available": true,
+      "version": "pdftotext version 26.01.0"
+    },
+    "mutool": {
+      "available": false
+    }
+  }
+}

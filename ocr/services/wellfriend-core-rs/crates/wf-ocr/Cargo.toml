@@ -1,0 +1,46 @@
+[package]
+name = "wf-ocr"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Wellfriend OCR API (/api/ocr/v1): admission, the page ledger, API keys, idempotency, webhooks and retention."
+
+# Isolation (docs/ocr/architecture.md §2.4.1): this crate may depend on the
+# foundation and the OCR engine's shared model only. tests/isolation.rs fails
+# if it gains a dependency on a billing, credit, quota, payment or tool crate.
+[dependencies]
+axum.workspace = true
+tokio.workspace = true
+http-body-util.workspace = true
+bytes.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+chrono.workspace = true
+hmac.workspace = true
+sha2.workspace = true
+base64.workspace = true
+rand.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+wf-foundation.workspace = true
+ocr-core = { path = "../../../wellfriend-ocr-rs/crates/ocr-core" }
+hex = "0.4.3"
+url = "2"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
+
+# `test-clock` moves the database clock the queue reads (`queue::DB_NOW`) by
+# a session setting, for the database tests only: enabled here and in the
+# OCR worker's dev-dependencies, never in a normal dependency
+# (tests/isolation.rs `the_test_clock_is_enabled_only_for_tests`).
+[features]
+test-clock = []
+
+[dev-dependencies]
+# The database tests run the queue on a clock of their own.
+wf-ocr = { path = ".", features = ["test-clock"] }
+tower.workspace = true
+async-trait = "0.1"

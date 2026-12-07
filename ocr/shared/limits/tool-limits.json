@@ -1,0 +1,74 @@
+{
+  "$comment": "Single source of the technical tool limits. retention.toolFileSeconds is the one keep time of every tool file (uploads and results of the website tools, Studio, OCR, compression, chains and Developer API jobs): 1 hour, then deleted. Run pnpm tool-limits:generate after editing; pnpm test:tool-limits fails on drift. Plan limits (plans.tierMaxFileBytes: FREE 100 MiB (owner decision 2026-11-19, QF-5913; signed-out guests get the same through the Studio catalogue), D1/D2 100 MiB, D3 200 MiB; 1 MiB = 1048576 bytes) are the public per-file limiter over the technical ceiling for both the Developer API and website tool uploads; an admin-set UploadLimitOverride raises one account up to plans.internalMaxFileBytes (the 2 GiB ceiling). plans.freeUploadBytesPerSecond (13 MB/s; 1 MB = 1,000,000 bytes) is the upload throughput cap of one FREE organisation across all its concurrent parts (Developer API and website chunk uploads); paid tiers, Team/organisation plans and accounts with an UploadLimitOverride are uncapped.",
+  "version": 1,
+  "upload": {
+    "technicalCeilingBytes": 2147483648,
+    "chunkBytes": 8388608,
+    "legacyChunkBytes": 5242880,
+    "minChunkBytes": 262144,
+    "maxChunkBytes": 10485760,
+    "chunkRequestBodyBytes": 10485760,
+    "maxChunks": 2048,
+    "chunkedThresholdBytes": 52428800,
+    "multipartEnvelopeBytes": 2097152,
+    "assetMaxBytes": 20971520,
+    "diskReserveBytes": 0,
+    "sessionTtlSeconds": 3600
+  },
+  "plans": {
+    "freeMaxFileBytes": 104857600,
+    "paidMaxFileBytes": 209715200,
+    "internalMaxFileBytes": 2147483648,
+    "freeUploadBytesPerSecond": 13000000,
+    "tierMaxFileBytes": {
+      "FREE": 104857600,
+      "PLUS": 104857600,
+      "PRO": 104857600,
+      "D1": 104857600,
+      "D2": 104857600,
+      "D3": 209715200,
+      "CUSTOMER": 209715200
+    }
+  },
+  "output": {
+    "maxBytes": 4294967296,
+    "archiveMaxBytes": 4294967296,
+    "materializeDownloadMaxBytes": 67108864
+  },
+  "safety": {
+    "imageMaxPixels": 1000000000,
+    "imageMaxDimension": 65535,
+    "pdfPageMaxPixels": 250000000,
+    "pdfPageMaxObjects": 200000,
+    "pdfPageMaxImages": 20000,
+    "pdfMaxPages": 2000
+  },
+  "timeouts": {
+    "baseSeconds": 60,
+    "perPageSeconds": 2,
+    "maxSeconds": 7200
+  },
+  "chunking": {
+    "pagesPerChunk": 25
+  },
+  "retention": {
+    "toolFileSeconds": 3600
+  },
+  "scratch": {
+    "inputFactor": 2,
+    "chunkArtifactFactor": 3,
+    "minBytes": 536870912,
+    "maxBytes": 17179869184
+  },
+  "memory": {
+    "jobEstimateMaxMb": 12288
+  },
+  "tools": {
+    "ocr-pdf": { "perPageSeconds": 6 },
+    "pdf-to-word": { "perPageSeconds": 3 },
+    "pdf-to-excel": { "perPageSeconds": 3 },
+    "pdf-to-epub": { "perPageSeconds": 3 },
+    "pdf-table-extraction": { "perPageSeconds": 3 },
+    "pdf-to-images": { "perPageSeconds": 3 }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "difficulty": "clean",
+  "doc_type": "synthetic",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "synthetic",
+    "layout:ruled-table"
+  ],
+  "notes": "ocr-eval synth seed 12206505070037148636 at 100 dpi"
+}

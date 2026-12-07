@@ -1,0 +1,91 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/wf-envelope-key-service",
+    "crates/wf-foundation",
+    "crates/wf-ocr",
+]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.88"
+license = "UNLICENSED"
+publish = false
+
+[workspace.dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+http = "1"
+http-body-util = "0.1"
+bytes = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "chrono", "json", "macros", "migrate"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+hmac = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+rand = "0.8"
+uuid = { version = "1", features = ["v4"] }
+percent-encoding = "2"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "json"] }
+redis = { version = "0.27", default-features = false, features = ["tokio-comp", "aio", "connection-manager", "script"] }
+wf-foundation = { path = "crates/wf-foundation" }
+
+[profile.dev]
+debug = 0
+incremental = false
+
+# Better Auth password hashing (scrypt) is far too slow unoptimised; parity
+# runs on debug builds measure sign-in with this override (RC1-23). It changes
+# no release artifact.
+[profile.dev.package.scrypt]
+opt-level = 3
+
+# SHA-256 and AES-GCM over hundreds of MiB (upload assembly, staging and the
+# QF-2464/2466 load tests) are equally slow unoptimised. No release change.
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.aes]
+opt-level = 3
+
+[profile.dev.package.ctr]
+opt-level = 3
+
+[profile.dev.package.ghash]
+opt-level = 3
+
+[profile.dev.package.polyval]
+opt-level = 3
+
+# The linear-time regular expression engine (QF-4472): its tests assert 64 KB
+# adversarial inputs finish in under 50 ms, which unoptimised builds miss. No
+# release change.
+[profile.dev.package.regex]
+opt-level = 3
+
+[profile.dev.package.regex-automata]
+opt-level = 3
+
+[profile.dev.package.regex-syntax]
+opt-level = 3
+
+[profile.test]
+debug = 0
+incremental = false
+
+[profile.release]
+lto = "thin"
+# 16, not 1: release builds run only at deploy, and ~15 binaries each took 5-8 min to link (QF-2142).
+codegen-units = 16
+strip = true
+
+# Every PDF parse in the core resolves lopdf to the execution workspace's
+# hardened vendored 0.44 copy (bounded loads, cycle-safe walks; QF-4881), the
+# same one the workers, OCR and the PDF editor use.
+[patch.crates-io]
+lopdf = { path = "../wellfriend-execution-rs/vendor/lopdf-unlock" }

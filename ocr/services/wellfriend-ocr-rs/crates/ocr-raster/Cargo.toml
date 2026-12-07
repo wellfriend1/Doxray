@@ -1,0 +1,27 @@
+[package]
+name = "ocr-raster"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "OCR raster stage: image decoding to 8-bit sRGB with EXIF orientation, PDF rendering and text-layer extraction with hayro, Lanczos3 resizing, JPEG/PNG encoding and tall-page tiling."
+
+[features]
+# In-memory PDF fixtures for other crates' tests.
+fixtures = []
+
+[dependencies]
+ocr-core.workspace = true
+image.workspace = true
+tiff.workspace = true
+jpeg-encoder.workspace = true
+hayro.workspace = true
+kurbo.workspace = true
+lopdf.workspace = true
+wellfriend-raster-jobs.workspace = true
+
+[dev-dependencies]
+ocr-raster = { workspace = true, features = ["fixtures"] }
+# Builds the decompression-bomb fixtures of tests/hostile_pdf.rs.
+flate2.workspace = true

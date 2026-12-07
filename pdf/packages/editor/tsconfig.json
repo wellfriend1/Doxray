@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "esModuleInterop": true,
+    "baseUrl": ".",
+    "paths": {
+      "next/link": ["./src/shims/next-link.tsx"],
+      "@/lib/browser-request": ["./src/shims/browser-request.ts"],
+      "@/lib/page-data/account": ["./src/shims/page-data-account.ts"],
+      "@/lib/page-data/billing": ["./src/shims/page-data-billing.ts"],
+      "@/lib/organisations/api-client": ["./src/shims/organisations-api-client.ts"],
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "demo/**/*.tsx"]
+}

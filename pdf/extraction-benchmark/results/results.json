@@ -1,0 +1,288 @@
+{
+  "tools": {
+    "wellfriendpdf": true,
+    "wellfriendpdf_ocr": true,
+    "pymupdf": true,
+    "pdftotext": true,
+    "qpdf": true,
+    "docling": false
+  },
+  "timeout_s": 60,
+  "docs": {
+    "figure": {
+      "doc_type": "generic",
+      "mode": "digital",
+      "tools": {
+        "wellfriendpdf_text": {
+          "time_s": 0.0273,
+          "cer": 0.4019607843137255,
+          "char_accuracy": 0.5980392156862745,
+          "wer": 0.5,
+          "word_accuracy": 0.5,
+          "reading_order": 1.0
+        },
+        "pymupdf_text": {
+          "time_s": 0.0394,
+          "cer": 0.00980392156862745,
+          "char_accuracy": 0.9901960784313726,
+          "wer": 0.0,
+          "word_accuracy": 1.0
+        },
+        "pdftotext_text": {
+          "time_s": 0.2414,
+          "cer": 0.06862745098039216,
+          "char_accuracy": 0.9313725490196079,
+          "wer": 0.0,
+          "word_accuracy": 1.0
+        },
+        "wellfriendpdf_structure": {
+          "block_type_accuracy": 0.75
+        }
+      }
+    },
+    "invoice": {
+      "doc_type": "invoice",
+      "mode": "digital",
+      "tools": {
+        "wellfriendpdf_tables": {
+          "time_s": 0.0252,
+          "table_cell_f1": 1.0,
+          "table_teds": 1.0
+        },
+        "pymupdf_tables": {
+          "time_s": 0.014,
+          "table_cell_f1": 0.0,
+          "table_teds": 0.0
+        },
+        "wellfriendpdf_fields": {
+          "time_s": 0.0185,
+          "field_precision": 1.0,
+          "field_recall": 1.0,
+          "field_f1": 1.0
+        }
+      }
+    },
+    "invoice_scanned": {
+      "doc_type": "invoice",
+      "mode": "scanned",
+      "tools": {
+        "wellfriendpdf_tables": {
+          "time_s": 3.565,
+          "table_cell_f1": 1.0,
+          "table_teds": 1.0
+        },
+        "pymupdf_tables": {
+          "time_s": 0.0043,
+          "table_cell_f1": 0.0,
+          "table_teds": 0.0
+        },
+        "wellfriendpdf_fields": {
+          "time_s": 3.5164,
+          "field_precision": 0.8571428571428571,
+          "field_recall": 0.8571428571428571,
+          "field_f1": 0.8571428571428571
+        }
+      }
+    },
+    "paper": {
+      "doc_type": "generic",
+      "mode": "digital",
+      "tools": {
+        "wellfriendpdf_text": {
+          "time_s": 0.0271,
+          "cer": 0.006993006993006993,
+          "char_accuracy": 0.993006993006993,
+          "wer": 0.0,
+          "word_accuracy": 1.0,
+          "reading_order": 1.0
+        },
+        "pymupdf_text": {
+          "time_s": 0.0021,
+          "cer": 0.002331002331002331,
+          "char_accuracy": 0.9976689976689976,
+          "wer": 0.0,
+          "word_accuracy": 1.0
+        },
+        "pdftotext_text": {
+          "time_s": 0.0137,
+          "cer": 0.04895104895104895,
+          "char_accuracy": 0.951048951048951,
+          "wer": 0.0,
+          "word_accuracy": 1.0
+        },
+        "wellfriendpdf_structure": {
+          "block_type_accuracy": 0.2222222222222222
+        }
+      }
+    },
+    "paper_scanned": {
+      "doc_type": "generic",
+      "mode": "scanned",
+      "tools": {
+        "wellfriendpdf_text": {
+          "time_s": 3.5897,
+          "cer": 0.05827505827505827,
+          "char_accuracy": 0.9417249417249417,
+          "wer": 0.08064516129032258,
+          "word_accuracy": 0.9193548387096774,
+          "reading_order": 1.0
+        },
+        "pymupdf_text": {
+          "time_s": 0.0019,
+          "cer": 1.0,
+          "char_accuracy": 0.0,
+          "wer": 1.0,
+          "word_accuracy": 0.0
+        },
+        "pdftotext_text": {
+          "time_s": 0.0128,
+          "cer": 1.0,
+          "char_accuracy": 0.0,
+          "wer": 1.0,
+          "word_accuracy": 0.0
+        },
+        "wellfriendpdf_structure": {
+          "block_type_accuracy": 0.0
+        }
+      }
+    },
+    "receipt": {
+      "doc_type": "receipt",
+      "mode": "digital",
+      "tools": {
+        "wellfriendpdf_fields": {
+          "time_s": 0.0264,
+          "field_precision": 0.8,
+          "field_recall": 0.8,
+          "field_f1": 0.8000000000000002
+        }
+      }
+    },
+    "report_multicol": {
+      "doc_type": "generic",
+      "mode": "digital",
+      "tools": {
+        "wellfriendpdf_text": {
+          "time_s": 0.0258,
+          "cer": 0.39490445859872614,
+          "char_accuracy": 0.6050955414012739,
+          "wer": 0.4716981132075472,
+          "word_accuracy": 0.5283018867924528,
+          "reading_order": 1.0
+        },
+        "pymupdf_text": {
+          "time_s": 0.0026,
+          "cer": 0.33121019108280253,
+          "char_accuracy": 0.6687898089171975,
+          "wer": 0.4339622641509434,
+          "word_accuracy": 0.5660377358490566
+        },
+        "pdftotext_text": {
+          "time_s": 0.0111,
+          "cer": 0.6528662420382165,
+          "char_accuracy": 0.3471337579617835,
+          "wer": 0.5471698113207547,
+          "word_accuracy": 0.4528301886792453
+        },
+        "wellfriendpdf_structure": {
+          "block_type_accuracy": 0.0
+        }
+      }
+    },
+    "tables": {
+      "doc_type": "generic",
+      "mode": "digital",
+      "tools": {
+        "wellfriendpdf_text": {
+          "time_s": 0.0265,
+          "cer": 0.0,
+          "char_accuracy": 1.0,
+          "wer": 0.0,
+          "word_accuracy": 1.0,
+          "reading_order": 1.0
+        },
+        "pymupdf_text": {
+          "time_s": 0.0017,
+          "cer": 0.12280701754385964,
+          "char_accuracy": 0.8771929824561404,
+          "wer": 0.0,
+          "word_accuracy": 1.0
+        },
+        "pdftotext_text": {
+          "time_s": 0.0119,
+          "cer": 0.7017543859649122,
+          "char_accuracy": 0.29824561403508776,
+          "wer": 0.0,
+          "word_accuracy": 1.0
+        },
+        "wellfriendpdf_tables": {
+          "time_s": 0.0156,
+          "table_cell_f1": 1.0,
+          "table_teds": 1.0
+        },
+        "pymupdf_tables": {
+          "time_s": 0.0199,
+          "table_cell_f1": 1.0,
+          "table_teds": 1.0
+        },
+        "wellfriendpdf_structure": {
+          "block_type_accuracy": 0.5
+        }
+      }
+    },
+    "tables_scanned": {
+      "doc_type": "generic",
+      "mode": "scanned",
+      "tools": {
+        "wellfriendpdf_text": {
+          "time_s": 3.5034,
+          "cer": 0.3508771929824561,
+          "char_accuracy": 0.6491228070175439,
+          "wer": 0.3,
+          "word_accuracy": 0.7,
+          "reading_order": 1.0
+        },
+        "pymupdf_text": {
+          "time_s": 0.001,
+          "cer": 1.0,
+          "char_accuracy": 0.0,
+          "wer": 1.0,
+          "word_accuracy": 0.0
+        },
+        "pdftotext_text": {
+          "time_s": 0.0132,
+          "cer": 1.0,
+          "char_accuracy": 0.0,
+          "wer": 1.0,
+          "word_accuracy": 0.0
+        },
+        "wellfriendpdf_tables": {
+          "time_s": 3.799,
+          "table_cell_f1": 1.0,
+          "table_teds": 1.0
+        },
+        "pymupdf_tables": {
+          "time_s": 0.0022,
+          "table_cell_f1": 0.0,
+          "table_teds": 0.0
+        },
+        "wellfriendpdf_structure": {
+          "block_type_accuracy": 0.0
+        }
+      }
+    }
+  },
+  "structural_ops": {
+    "wellfriendpdf_info_time_s": 0.0247,
+    "wellfriendpdf_page_count": 14,
+    "qpdf_linearize_ok": true,
+    "qpdf_linearize_time_s": 0.1395,
+    "qpdf_check_linearized_ok": true,
+    "qpdf_page_count": 14,
+    "page_count_agree": true,
+    "wellfriendpdf_split_ok": true,
+    "wellfriendpdf_split_time_s": 0.0643,
+    "wellfriendpdf_split_parts": 14,
+    "qpdf_validated_wellfriendpdf_parts_of_5": 5
+  }
+}

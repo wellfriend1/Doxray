@@ -1,0 +1,4 @@
+{
+  "candidates": [{"content": {"parts": [{"text": "# ACME"}], "role": "model"}, "finishReason": "MAX_TOKENS", "index": 0}],
+  "usageMetadata": {"promptTokenCount": 1300, "candidatesTokenCount": 4000, "totalTokenCount": 5300}
+}
