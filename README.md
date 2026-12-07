@@ -1,6 +1,6 @@
 # Doxray
 
-Standalone Rust document intelligence engine. The [original 13-page architecture](docs/architecture-plan.pdf) governs the design. The [implementation plan](docs/implementation-plan.md) maps those requirements to existing code, integration work, and acceptance gates.
+Standalone Rust document intelligence engine. The [original 13-page architecture](docs/architecture-plan.pdf) governs the design alongside the [binding API-only OCR and inference decision](docs/implementation-plan.md#binding-decision-api-only-ocr-and-inference). The [implementation plan](docs/implementation-plan.md) maps those requirements to existing code, integration work, and acceptance gates.
 
 ## Run the first slice
 
@@ -38,7 +38,7 @@ cargo test --manifest-path ocr/services/wellfriend-ocr-rs/Cargo.toml --locked \
   -p ocr-intake -p ocr-pipeline -p ocr-render --lib --jobs 2
 ```
 
-The tests above need no provider key. Real model-backed OCR needs a configured provider. Build the service-enabled OCR worker and API on Linux: their shared storage and key-service code uses Unix file permissions and Unix sockets. Running them also needs the database and storage configuration documented by the component. The borrowed website files remain available as integration source; the full Wellfriend website is not a build dependency of these Rust workspaces.
+The tests above need no provider key. OCR, vision, inference and model-assisted decisions use approved remote APIs through the existing multi-model pipeline, with no local or self-hosted models in Doxray. Build the service-enabled OCR worker and API on Linux: their shared storage and key-service code uses Unix file permissions and Unix sockets. Running them also needs the database and storage configuration documented by the component. The borrowed website files remain available as integration source; the full Wellfriend website is not a build dependency of these Rust workspaces.
 
 ## Upstream provenance
 
