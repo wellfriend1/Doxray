@@ -5,6 +5,17 @@ use crate::RunError;
 use crate::store::{Result, read_optional_json};
 
 pub(crate) fn read(variable: &str, workspace: &Path, hash: &str) -> Result<Option<Vec<u8>>> {
+    let is_digest = hash.len() == 64
+        && hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    if is_digest {
+        let local = workspace.join("passwords-v1").join(format!("{hash}.password"));
+        if local.is_file() {
+            let bytes = std::fs::read(&local)?;
+            if !bytes.is_empty() && bytes.len() <= 4096 {
+                return Ok(Some(bytes));
+            }
+        }
+    }
     if std::env::var_os(variable).is_none() {
         return Ok(None);
     }

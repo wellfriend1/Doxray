@@ -305,11 +305,37 @@ fn handle_tool_call(workspace: &Workspace, name: &str, args: &Value) -> Value {
             let _ = service.execute(Operation::Start { key: format!("{key}-native"), workflow: None });
             let _ = service.execute(Operation::Work);
             match service.execute(Operation::Extract { key: key.into(), request }) {
-                Ok(pub_val) => tool_ok(json!({
-                    "extraction_key": key,
-                    "schema_applied": true,
-                    "publication": pub_val,
-                })),
+                Ok(pub_val) => {
+                    // If a provider config is active and occurrences were supplied, also run live
+                    // vision_atlas v5 with the exact arbitrary user JSON Schema in the same tool call!
+                    #[cfg(feature = "providers")]
+                    let vision_schema_result = if std::env::var_os("DOXRAY_PROVIDER_CONFIG").is_some() {
+                        let occs: Vec<u64> = args["occurrences"]
+                            .as_array()
+                            .map(|a| a.iter().filter_map(Value::as_u64).collect())
+                            .unwrap_or_else(|| vec![1]);
+                        let pages: Vec<Value> = occs.into_iter().take(6).map(|o| json!({"occurrence": o, "page": 1})).collect();
+                        let input_val = json!({
+                            "task": "vision_atlas",
+                            "extraction_key": key,
+                            "pages": pages,
+                            "custom_schema": schema,
+                        });
+                        serde_json::from_value(input_val).ok().and_then(|input| {
+                            service.execute(Operation::Assist { key: format!("{key}-mcp-schema"), input }).ok()
+                        })
+                    } else {
+                        None
+                    };
+                    #[cfg(not(feature = "providers"))]
+                    let vision_schema_result: Option<Value> = None;
+                    tool_ok(json!({
+                        "extraction_key": key,
+                        "schema_applied": true,
+                        "publication": pub_val,
+                        "vision_schema_result": vision_schema_result,
+                    }))
+                }
                 Err(e) => tool_err(e.to_string()),
             }
         }
