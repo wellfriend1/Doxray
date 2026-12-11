@@ -9,9 +9,16 @@ pub(crate) fn read(variable: &str, workspace: &Path, hash: &str) -> Result<Optio
         && hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if is_digest {
         let local = workspace.join("passwords-v1").join(format!("{hash}.password"));
-        if local.is_file() {
-            let bytes = std::fs::read(&local)?;
-            if !bytes.is_empty() && bytes.len() <= 4096 {
+        if let Ok(meta) = std::fs::symlink_metadata(&local) {
+            if meta.file_type().is_file() && meta.len() > 0 && meta.len() <= 4096 {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    if meta.permissions().mode() & 0o077 != 0 {
+                        return Err(RunError::Invalid("workspace password file must be private (0600)".into()));
+                    }
+                }
+                let bytes = std::fs::read(&local)?;
                 return Ok(Some(bytes));
             }
         }

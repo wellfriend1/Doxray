@@ -529,13 +529,29 @@ pub fn handle_rpc(workspace: &Workspace, request: &Value) -> Option<Value> {
     Some(resp)
 }
 
-/// Run the MCP server over newline-delimited JSON-RPC 2.0 on stdin/stdout.
+/// Run the MCP server over newline-delimited JSON-RPC 2.0 on stdin/stdout
+/// with a strict 4 MiB per-line cap to prevent unbounded memory DoS.
 pub fn serve_stdio(workspace: &Workspace) -> Result<()> {
+    const MAX_MCP_LINE_BYTES: usize = 4 * 1024 * 1024;
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
+    let mut reader = stdin.lock();
     let mut out = stdout.lock();
-    for line in stdin.lock().lines() {
-        let line = line?;
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        let n = reader.read_until(b'\n', &mut buf)?;
+        if n == 0 {
+            break;
+        }
+        if buf.len() > MAX_MCP_LINE_BYTES {
+            let resp = err_resp(Value::Null, -32600, "Request exceeds 4 MiB limit");
+            serde_json::to_writer(&mut out, &resp)?;
+            out.write_all(b"\n")?;
+            out.flush()?;
+            continue;
+        }
+        let line = String::from_utf8_lossy(&buf);
         if line.trim().is_empty() {
             continue;
         }

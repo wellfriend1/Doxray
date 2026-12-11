@@ -1126,7 +1126,16 @@ fn scrc_nonconformity(field: &str, value: &str, ocr_text: &str, tiebreak_agreed:
     }
     if field == "date" {
         let year = val.split(|c: char| !c.is_ascii_digit()).find(|p| p.len() == 4);
-        let in_ocr = year.is_some_and(|y| hay.contains(y) || hay.contains(&y[2..]));
+        let in_ocr = if let Some(y) = year {
+            hay.contains(y) || hay.contains(&y[2..])
+        } else {
+            // Support 2-digit year dates (e.g. "03 jun 18", "15/06/18"): require >=2 date tokens in OCR
+            let parts: Vec<&str> = val
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .filter(|p| p.len() >= 2)
+                .collect();
+            !parts.is_empty() && parts.iter().filter(|p| hay.contains(**p)).count() >= parts.len().min(2)
+        };
         return match (in_ocr, tiebreak_agreed) {
             (true, true) => 0.02,
             (true, false) => 0.09,

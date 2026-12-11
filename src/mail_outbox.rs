@@ -94,8 +94,16 @@ fn validate_email(addr: &str) -> Result<()> {
 }
 
 fn read_secret_file(path: &Path) -> Result<String> {
+    let meta = fs::symlink_metadata(path)
+        .map_err(|_| RunError::Invalid("mail credential_file is unreadable".into()))?;
+    if !meta.file_type().is_file() || meta.len() > 4096 {
+        return Err(RunError::Invalid("mail credential_file must be a small regular file".into()));
+    }
     let text = fs::read_to_string(path)
         .map_err(|_| RunError::Invalid("mail credential_file is unreadable".into()))?;
+    if text.chars().any(|c| c == '\r' || c == '\n' && text.trim().contains('\n')) {
+        return Err(RunError::Invalid("mail credential_file must be single-line".into()));
+    }
     Ok(text.trim().to_owned())
 }
 
@@ -216,6 +224,9 @@ fn deliver_smtp(entry: &OutboxEntry) -> Result<()> {
     let MailTransport::Smtp { host, port, from, username, credential_file } = &entry.request.delivery else {
         unreachable!();
     };
+    if host.is_empty() || host.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(RunError::Invalid("invalid SMTP host".into()));
+    }
     let addr = format!("{host}:{port}");
     let stream = TcpStream::connect(&addr)
         .map_err(|e| RunError::Conflict(format!("SMTP connect failed: {e}")))?;
@@ -248,7 +259,19 @@ fn deliver_smtp(entry: &OutboxEntry) -> Result<()> {
     body.push_str("MIME-Version: 1.0\r\n");
     body.push_str(&format!("Content-Type: multipart/mixed; boundary=\"{boundary}\"\r\n\r\n"));
     body.push_str(&format!("--{boundary}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"));
-    body.push_str(&entry.request.body_text);
+    // RFC 5321 §4.5.2 dot-stuffing prevents CRLF.<CRLF> SMTP command injection inside body text
+    let safe_body = entry
+        .request
+        .body_text
+        .replace("\r\n", "\n")
+        .replace('\n', "\r\n")
+        .replace("\r\n.", "\r\n..");
+    let safe_body = if safe_body.starts_with('.') {
+        format!(".{safe_body}")
+    } else {
+        safe_body
+    };
+    body.push_str(&safe_body);
     if entry.attachment_mode == "link_fallback" {
         if let Some(url) = &entry.request.download_url {
             body.push_str(&format!("\r\n\r\nArtifacts exceeded attachment limit; download link: {url}\r\n"));
@@ -257,13 +280,20 @@ fn deliver_smtp(entry: &OutboxEntry) -> Result<()> {
     body.push_str("\r\n");
     if entry.attachment_mode == "attached" {
         for att in &entry.request.attachment_paths {
-            if let Ok(bytes) = fs::read(att) {
-                let name = att.file_name().and_then(|n| n.to_str()).unwrap_or("attachment.bin");
-                body.push_str(&format!(
-                    "--{boundary}\r\nContent-Type: application/octet-stream; name=\"{name}\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"{name}\"\r\n\r\n"
-                ));
-                body.push_str(&base64_encode(&bytes));
-                body.push_str("\r\n");
+            if fs::symlink_metadata(att).is_ok_and(|m| m.file_type().is_file()) {
+                if let Ok(bytes) = fs::read(att) {
+                    let raw_name = att.file_name().and_then(|n| n.to_str()).unwrap_or("attachment.bin");
+                    let name: String = raw_name
+                        .chars()
+                        .filter(|c| !c.is_control() && !matches!(c, '"' | '\\' | '/' | ';'))
+                        .collect();
+                    let name = if name.is_empty() { "attachment.bin" } else { name.as_str() };
+                    body.push_str(&format!(
+                        "--{boundary}\r\nContent-Type: application/octet-stream; name=\"{name}\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"{name}\"\r\n\r\n"
+                    ));
+                    body.push_str(&base64_encode(&bytes));
+                    body.push_str("\r\n");
+                }
             }
         }
     }
