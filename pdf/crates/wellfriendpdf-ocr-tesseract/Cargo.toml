@@ -9,4 +9,4 @@ description = "Tesseract OCR backend for wellfriendpdf-engine, driving the exter
 repository = "https://github.com/demisuga01-lab/wellfriendpdf"
 
 [dependencies]
-wellfriendpdf-engine = { version = "0.1.0", path = "../engine" }
+wellfriendpdf-engine = { version = "0.1.0", path = "../engine", default-features = false, features = ["extract", "render", "create"] }

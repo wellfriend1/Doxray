@@ -310,7 +310,7 @@ pub fn inspect_office_package(
 
     for idx in 0..zip.len() {
         let entry = zip.by_index(idx).map_err(zip_err)?;
-        let name = entry.name().to_string();
+        let name = entry.name().map_err(zip_err)?.into_owned();
         let compressed = entry.compressed_size();
         let uncompressed = entry.size();
         uncompressed_total = uncompressed_total.saturating_add(uncompressed);
@@ -3243,7 +3243,8 @@ fn zip_entry_names(bytes: &[u8]) -> Result<Vec<String>> {
     let mut zip = ZipArchive::new(Cursor::new(bytes)).map_err(zip_err)?;
     let mut names = Vec::new();
     for idx in 0..zip.len() {
-        names.push(zip.by_index(idx).map_err(zip_err)?.name().to_string());
+        let entry = zip.by_index(idx).map_err(zip_err)?;
+        names.push(entry.name().map_err(zip_err)?.into_owned());
     }
     Ok(names)
 }

@@ -1,0 +1,10 @@
+field,value
+Type,Invoice
+Number,INV-2
+Buyer,B01
+Supplier,S01
+PO,P02
+Line,L01 SKU2 EA 1 20.00
+Tax,None
+Discount,None
+Total,20.00 USD

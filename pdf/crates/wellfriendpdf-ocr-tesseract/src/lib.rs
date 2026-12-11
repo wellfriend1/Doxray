@@ -84,6 +84,8 @@ pub struct TesseractEngine {
     /// How many `tesseract` processes may run concurrently (see
     /// [`OcrEngine::max_concurrency`]).
     max_concurrency: usize,
+    tessdata: Option<PathBuf>,
+    selected_languages_only: bool,
 }
 
 /// A CPU-tied default for [`TesseractEngine::max_concurrency`]: half the
@@ -120,6 +122,8 @@ impl TesseractEngine {
             version: Some(version),
             timeout: DEFAULT_TIMEOUT,
             max_concurrency: default_concurrency(),
+            tessdata: None,
+            selected_languages_only: false,
         })
     }
 
@@ -141,6 +145,18 @@ impl TesseractEngine {
     /// The discovered binary path.
     pub fn binary_path(&self) -> &Path {
         &self.binary
+    }
+
+    /// Use only this directory for trained language data.
+    pub fn with_tessdata(mut self, directory: PathBuf) -> Self {
+        self.tessdata = Some(directory);
+        self
+    }
+
+    /// Ignore extra languages requested by traineddata configuration.
+    pub fn with_selected_languages_only(mut self) -> Self {
+        self.selected_languages_only = true;
+        self
     }
 }
 
@@ -167,6 +183,13 @@ impl OcrEngine for TesseractEngine {
             "-l".to_string(),
             langs.clone(),
         ];
+        if let Some(directory) = &self.tessdata {
+            args.push("--tessdata-dir".to_string());
+            args.push(directory.to_string_lossy().into_owned());
+        }
+        if self.selected_languages_only {
+            args.extend(["-c".into(), "tessedit_load_sublangs=".into()]);
+        }
         if let Some(psm) = opts.psm {
             args.push("--psm".to_string());
             args.push(psm.to_string());
@@ -176,10 +199,16 @@ impl OcrEngine for TesseractEngine {
             args.push("--dpi".to_string());
             args.push(opts.dpi.to_string());
         }
-        // The output "configfile": `tsv` emits the word-box TSV we parse.
-        args.push("tsv".to_string());
+        // A directory containing only traineddata may have no `configs/tsv`.
+        // Set the output renderer directly so either installation emits word boxes.
+        args.extend(["-c".into(), "tessedit_create_tsv=1".into()]);
 
         let stdout = run_with_timeout(&self.binary, &args, self.timeout, &langs)?;
+        if !stdout.starts_with(b"level\tpage_num\t") {
+            return Err(WellfriendError::ParseError(
+                "Tesseract did not emit the expected word-box TSV".into(),
+            ));
+        }
         let words = parse_tsv(&stdout);
         Ok(OcrPage::new(words))
     }
@@ -242,6 +271,7 @@ fn run_with_timeout(
 ) -> Result<Vec<u8>> {
     let mut child = Command::new(binary)
         .args(args)
+        .env("OMP_THREAD_LIMIT", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

@@ -28,6 +28,10 @@ pub struct OpenAiCompatibleConfig {
     /// Send `reasoning_effort` from the request's effort.
     pub send_reasoning_effort: bool,
     pub openrouter_private_routing: bool,
+    /// Pin a named zero-price OpenRouter variant with no paid fallback.
+    pub openrouter_free_only: bool,
+    /// Select the lowest supported effort for the reasoning-required Muse Ember variant.
+    pub openrouter_minimal_reasoning: bool,
     pub extra_headers: Vec<(String, String)>,
     pub http: HttpClientConfig,
 }
@@ -40,6 +44,8 @@ impl OpenAiCompatibleConfig {
             max_tokens_field: "max_tokens".into(),
             send_reasoning_effort: false,
             openrouter_private_routing: false,
+            openrouter_free_only: false,
+            openrouter_minimal_reasoning: false,
             extra_headers: Vec::new(),
             http: HttpClientConfig::new(Vec::<String>::new()).allow_base_url(base_url)?,
         })
@@ -60,7 +66,7 @@ pub struct OpenAiCompatibleModel {
 }
 
 /// Schema names must be `[a-zA-Z0-9_-]{1,64}` for OpenAI.
-fn schema_name(name: &str) -> String {
+pub(super) fn schema_name(name: &str) -> String {
     let cleaned: String = name
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
@@ -75,6 +81,21 @@ fn schema_name(name: &str) -> String {
 
 impl OpenAiCompatibleModel {
     pub fn new(desc: ModelDescriptor, config: OpenAiCompatibleConfig) -> Result<Self, ModelError> {
+        if config.openrouter_minimal_reasoning
+            && (!config.openrouter_free_only || desc.provider_model != "meta/muse-ember-1.1:free")
+        {
+            return Err(ModelError::config(
+                "Minimal reasoning requires the free Muse Ember variant.",
+            ));
+        }
+        if config.openrouter_free_only
+            && (config.base_url != "https://openrouter.ai/api/v1"
+                || !desc.provider_model.ends_with(":free"))
+        {
+            return Err(ModelError::config(
+                "Free-only routing requires an explicit OpenRouter free variant.",
+            ));
+        }
         let client = HttpClient::new(config.http.clone())?;
         Ok(OpenAiCompatibleModel {
             desc,
@@ -133,6 +154,16 @@ impl OpenAiCompatibleModel {
             body["provider"] = json!({"zdr": true, "data_collection": "deny", "require_parameters": true, "allow_fallbacks": false});
             body["reasoning"] =
                 json!({"enabled": req.thinking == crate::types::Thinking::Adaptive});
+        }
+        if self.config.openrouter_free_only {
+            body["provider"]["require_parameters"] = json!(true);
+            body["provider"]["allow_fallbacks"] = json!(false);
+            body["provider"]["max_price"] = json!({
+                "prompt": "0", "completion": "0", "request": "0", "image": "0"
+            });
+        }
+        if self.config.openrouter_minimal_reasoning {
+            body["reasoning"] = json!({"effort": "minimal", "exclude": true});
         }
         Ok(body)
     }
@@ -201,8 +232,22 @@ impl VisionModel for OpenAiCompatibleModel {
             latency: started.elapsed(),
             rate_limit: resp.rate_limit(),
         };
+        if self.config.openrouter_free_only {
+            let cost = openrouter_cost(&u).ok_or_else(|| {
+                ModelError::config("OpenRouter free response omitted valid usage cost.")
+            })?;
+            let mut result = assemble(&self.desc, &req, reply, false)
+                .map_err(|error| error.with_spend(usage, cost))?;
+            result.cost_micro_usd = cost;
+            return Ok(result);
+        }
         assemble(&self.desc, &req, reply, false)
     }
+}
+
+pub(super) fn openrouter_cost(usage: &Value) -> Option<u64> {
+    let cost = usage["cost"].as_f64().filter(|cost| *cost >= 0.0)?;
+    Some((cost * 1_000_000.0).ceil() as u64)
 }
 
 #[cfg(test)]
@@ -237,5 +282,28 @@ mod tests {
         assert_eq!(body["reasoning"], json!({"enabled": false}));
         assert_eq!(body["response_format"]["type"], "json_schema");
         assert_eq!(body["messages"][1]["content"][1]["type"], "image_url");
+    }
+
+    #[test]
+    fn free_openrouter_requests_disallow_paid_fallbacks_and_pin_max_prices() {
+        let mut config = OpenAiCompatibleConfig::new("https://openrouter.ai/api/v1", None).unwrap();
+        config.openrouter_free_only = true;
+        let descriptor =
+            |model| ModelDescriptor::generic("fixture", ProviderKind::OpenaiCompatible, model);
+        assert!(OpenAiCompatibleModel::new(descriptor("publisher/model"), config.clone()).is_err());
+        let model = OpenAiCompatibleModel::new(descriptor("publisher/model:free"), config).unwrap();
+        let body = model
+            .build_body(&ModelRequest::new(Role::Extract, "Read.", "test").text("sample"))
+            .unwrap();
+        assert_eq!(body["model"], "publisher/model:free");
+        assert!(body.get("models").is_none());
+        assert_eq!(
+            body["provider"],
+            json!({
+                "require_parameters": true,
+                "allow_fallbacks": false,
+                "max_price": {"prompt": "0", "completion": "0", "image": "0", "request": "0"}
+            })
+        );
     }
 }

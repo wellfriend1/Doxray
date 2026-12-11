@@ -379,7 +379,10 @@ fn epub_images_are_passed_through_and_stored_once() {
     let engine = ContentEngine::open_bytes(assemble_pdf(&objects)).unwrap();
     let epub = pdf_to_epub(&engine, &EpubOptions::default()).unwrap();
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(epub)).unwrap();
-    let names: Vec<String> = zip.file_names().map(str::to_string).collect();
+    let names: Vec<String> = zip
+        .file_names()
+        .map(|name| name.unwrap().into_owned())
+        .collect();
     let images: Vec<&String> = names
         .iter()
         .filter(|n| n.starts_with("OEBPS/images/"))

@@ -37,11 +37,11 @@ use pkix_revocation::{discover_crl_signer, CrlChecker, OcspChecker, RevocationCh
 use rsa::pkcs1::DecodeRsaPrivateKey;
 use rsa::pkcs1v15::SigningKey;
 use rsa::pkcs8::DecodePrivateKey;
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha1::Sha1;
-use sha2::{Digest, Sha256, Sha384, Sha512};
+use rsa::sha2::{Digest, Sha256, Sha384, Sha512};
 use spki::AlgorithmIdentifierOwned;
 use x509_cert::attr::{Attribute, AttributeValue};
 use x509_cert::crl::CertificateList;
@@ -196,7 +196,7 @@ pub(crate) fn signature_validation_feature_report_value(envelope_version: u32) -
 /// PKCS#1 v1.5 with SHA-256.
 #[derive(Clone)]
 pub struct PdfSigner {
-    private_key: RsaPrivateKey,
+    private_key: PrivateKey,
     certificates: Vec<Certificate>,
 }
 
@@ -210,8 +210,8 @@ impl PdfSigner {
         certificate_der: &[u8],
         chain_der: &[&[u8]],
     ) -> Result<Self> {
-        let private_key = RsaPrivateKey::from_pkcs8_der(private_key_der)
-            .or_else(|_| RsaPrivateKey::from_pkcs1_der(private_key_der))
+        let private_key = PrivateKey::from_pkcs8_der(private_key_der)
+            .or_else(|_| PrivateKey::from_pkcs1_der(private_key_der))
             .map_err(|e| WellfriendError::UnsupportedFeature(format!("signature RSA key: {e}")))?;
         let mut certificates = Vec::with_capacity(chain_der.len() + 1);
         certificates.push(
@@ -236,8 +236,8 @@ impl PdfSigner {
         certificate_pem: &str,
         chain_pem: &[&str],
     ) -> Result<Self> {
-        let private_key = RsaPrivateKey::from_pkcs8_pem(private_key_pem)
-            .or_else(|_| RsaPrivateKey::from_pkcs1_pem(private_key_pem))
+        let private_key = PrivateKey::from_pkcs8_pem(private_key_pem)
+            .or_else(|_| PrivateKey::from_pkcs1_pem(private_key_pem))
             .map_err(|e| WellfriendError::UnsupportedFeature(format!("signature RSA key: {e}")))?;
         let mut certificates = Vec::with_capacity(chain_pem.len() + 1);
         certificates.push(
@@ -2018,7 +2018,7 @@ pub fn add_ltv_material(doc: &PdfDocument, material: &LtvMaterial) -> Result<Vec
             .map_err(|e| WellfriendError::MalformedPdf(format!("LTV certificate DER: {e}")))?;
     }
     for crl in &material.crls_der {
-        CertificateList::from_der(crl)
+        CertificateList::<x509_cert::certificate::Rfc5280>::from_der(crl)
             .map_err(|e| WellfriendError::MalformedPdf(format!("LTV CRL DER: {e}")))?;
     }
 
@@ -3477,7 +3477,7 @@ fn revocation_status_from_crls(crls: &[Vec<u8>], cert: Option<&CertInfo>) -> Rev
     };
     let mut parsed_any = false;
     for crl in crls {
-        let Ok(list) = CertificateList::from_der(crl) else {
+        let Ok(list) = CertificateList::<x509_cert::certificate::Rfc5280>::from_der(crl) else {
             continue;
         };
         parsed_any = true;
@@ -4046,22 +4046,22 @@ fn same_cert(a: &Certificate, b: &Certificate) -> bool {
 /// public key actually verifies `child`'s certificate signature.
 #[allow(dead_code)]
 fn issued_by(child: &Certificate, issuer: &Certificate) -> bool {
-    child.tbs_certificate.issuer == issuer.tbs_certificate.subject && cert_signed_by(child, issuer)
+    child.tbs_certificate().issuer() == issuer.tbs_certificate().subject() && cert_signed_by(child, issuer)
 }
 
 #[allow(dead_code)]
 fn cert_signed_by(child: &Certificate, issuer: &Certificate) -> bool {
-    let digest_oid = match child.signature_algorithm.oid {
+    let digest_oid = match child.signature_algorithm().oid {
         OID_SHA256_RSA => OID_SHA256,
         OID_SHA384_RSA => OID_SHA384,
         OID_SHA512_RSA => OID_SHA512,
         OID_SHA1_RSA => OID_SHA1,
         _ => return false,
     };
-    let Ok(tbs) = child.tbs_certificate.to_der() else {
+    let Ok(tbs) = child.tbs_certificate().to_der() else {
         return false;
     };
-    let Some(signature) = child.signature.as_bytes() else {
+    let Some(signature) = child.signature().as_bytes() else {
         return false;
     };
     verify_rsa(
@@ -4081,7 +4081,7 @@ fn cert_in_validity_period(cert: &Certificate) -> bool {
         // trust is still gated by the chain check.
         return true;
     };
-    let validity = &cert.tbs_certificate.validity;
+    let validity = cert.tbs_certificate().validity();
     let not_before = validity.not_before.to_unix_duration();
     let not_after = validity.not_after.to_unix_duration();
     not_before <= now && now <= not_after
@@ -4184,7 +4184,23 @@ fn evaluate_signature_validation_validation(
         implemented_checks: path_validation_checks(),
         ..CertificatePathValidationReport::default()
     };
-    let (anchor_certs, anchors, anchor_errors) = parse_trust_anchors(&options.trust_anchors_der);
+    let (mut anchor_certs, mut anchors, anchor_errors) =
+        parse_trust_anchors(&options.trust_anchors_der);
+    let tbs = signer.tbs_certificate();
+    let is_explicit_leaf_pin = tbs.subject() == tbs.issuer()
+        && tbs
+            .get_extension::<x509_cert::ext::pkix::BasicConstraints>()
+            .is_ok_and(|constraints| constraints.is_some_and(|(_, value)| !value.ca))
+        && signer.to_der().is_ok_and(|der| options.trust_anchors_der.contains(&der));
+    if is_explicit_leaf_pin {
+        // This pin is available only when it is the exact certificate that
+        // verified the CMS. It cannot act as a CA for any other signer.
+        anchors.push(TrustAnchor::new(
+            tbs.subject().clone(),
+            tbs.subject_public_key_info().clone(),
+        ));
+        anchor_certs.push(signer.clone());
+    }
     path_report.anchor_parse_errors = anchor_errors;
     if anchors.is_empty() {
         path_report.status = SignatureValidationState::EvidenceMissing;
@@ -4314,11 +4330,11 @@ fn evaluate_signature_validation_validation(
     path_report.selected_anchor_index = Some(selected_anchor_index);
     path_report.selected_path_subjects = selected_path
         .iter()
-        .map(|cert| cert.tbs_certificate.subject.to_string())
+        .map(|cert| cert.tbs_certificate().subject().to_string())
         .collect();
     path_report.selected_path_serials = selected_path
         .iter()
-        .map(|cert| hex_upper(cert.tbs_certificate.serial_number.as_bytes()))
+        .map(|cert| hex_upper(cert.tbs_certificate().serial_number().as_bytes()))
         .collect();
 
     if let Err(error) = validate_signer_certificate_usage(signer) {
@@ -4759,7 +4775,7 @@ fn network_state_for_kind(
 }
 
 fn aia_access_urls(cert: &Certificate, method: ObjectIdentifier) -> Vec<String> {
-    let Ok(Some((_critical, access))) = cert.tbs_certificate.get::<AuthorityInfoAccessSyntax>()
+    let Ok(Some((_critical, access))) = cert.tbs_certificate().get_extension::<AuthorityInfoAccessSyntax>()
     else {
         return Vec::new();
     };
@@ -4776,7 +4792,7 @@ fn aia_access_urls(cert: &Certificate, method: ObjectIdentifier) -> Vec<String> 
 
 fn crl_distribution_urls(cert: &Certificate) -> Vec<String> {
     let Ok(Some((_critical, distribution_points))) =
-        cert.tbs_certificate.get::<CrlDistributionPoints>()
+        cert.tbs_certificate().get_extension::<CrlDistributionPoints>()
     else {
         return Vec::new();
     };
@@ -4921,7 +4937,7 @@ fn build_ocsp_request(
             .map_err(|error| format!("OCSP nonce generation: {error}"))?;
         builder = builder
             .with_extension(
-                OcspNonce::new(bytes.clone())
+                &OcspNonce::new(bytes.clone())
                     .map_err(|error| format!("OCSP nonce encoding: {error}"))?,
             )
             .map_err(|error| format!("OCSP nonce extension: {error}"))?;
@@ -5246,7 +5262,7 @@ fn path_validation_checks() -> Vec<&'static str> {
 /// it declares KeyUsage. Absence remains permitted by RFC 5280; profiles that
 /// require a particular extension are evaluated separately by PAdES policy.
 fn validate_signer_certificate_usage(cert: &Certificate) -> std::result::Result<(), String> {
-    let key_usage = cert.tbs_certificate.get::<KeyUsage>().map_err(|error| {
+    let key_usage = cert.tbs_certificate().get_extension::<KeyUsage>().map_err(|error| {
         format!("signer KeyUsage extension is malformed or duplicated: {error}")
     })?;
     let Some((_critical, key_usage)) = key_usage else {
@@ -5518,7 +5534,7 @@ fn evaluate_certificate_revocation(
 }
 
 fn crl_is_delta(der: &[u8]) -> std::result::Result<bool, String> {
-    let crl = CertificateList::from_der(der).map_err(|error| format!("CRL DER parse: {error}"))?;
+    let crl = CertificateList::<x509_cert::certificate::Rfc5280>::from_der(der).map_err(|error| format!("CRL DER parse: {error}"))?;
     Ok(crl
         .tbs_cert_list
         .crl_extensions
@@ -5551,7 +5567,7 @@ fn crl_checker_for_certificate(
     validation_time_unix: u64,
 ) -> std::result::Result<CrlChecker<DefaultVerifier>, String> {
     let crl =
-        CertificateList::from_der(base_der).map_err(|error| format!("CRL DER parse: {error}"))?;
+        CertificateList::<x509_cert::certificate::Rfc5280>::from_der(base_der).map_err(|error| format!("CRL DER parse: {error}"))?;
     let declares_indirect = crl_declares_indirect(&crl)?;
     let direct_issuer = issuer.or(anchor_certificate);
 
@@ -5564,7 +5580,7 @@ fn crl_checker_for_certificate(
     // signer also happens to chain to a configured anchor.
     if !declares_indirect {
         if let Some(direct_issuer) = direct_issuer {
-            if crl.tbs_cert_list.issuer != direct_issuer.tbs_certificate.subject {
+            if crl.tbs_cert_list.issuer != *direct_issuer.tbs_certificate().subject() {
                 return Err("direct CRL issuer does not match the certificate issuer".to_string());
             }
         }
@@ -5633,12 +5649,12 @@ fn crl_checker_for_certificate(
                     .to_string(),
             );
         }
+        if direct_issuer.is_none() {
+            return Err("CRL signer discovery requires an issuer certificate or trust anchor".into());
+        }
         return CrlChecker::new_with_signer_discovery(
             base_der,
             signer_candidates,
-            issuer.or(anchor_certificate).ok_or_else(|| {
-                "CRL signer discovery requires an issuer certificate or trust anchor".to_string()
-            })?,
             validation_time_unix,
             DefaultVerifier,
         )
@@ -5779,8 +5795,8 @@ fn revocation_decision(
 ) -> CertificateRevocationDecision {
     CertificateRevocationDecision {
         path_index,
-        subject: cert.tbs_certificate.subject.to_string(),
-        serial_hex: hex_upper(cert.tbs_certificate.serial_number.as_bytes()),
+        subject: cert.tbs_certificate().subject().to_string(),
+        serial_hex: hex_upper(cert.tbs_certificate().serial_number().as_bytes()),
         status,
         evidence_type,
         error,
@@ -6340,7 +6356,7 @@ fn verify_signature_algorithm(
                     "unsupported algorithm: RSA PKCS#1 v1.5 is forbidden by policy".to_string(),
                 );
             }
-            if cert.tbs_certificate.subject_public_key_info.algorithm.oid != OID_RSA_ENCRYPTION {
+            if cert.tbs_certificate().subject_public_key_info().algorithm.oid != OID_RSA_ENCRYPTION {
                 return Err(
                     "signature algorithm is incompatible with signer public key".to_string()
                 );
@@ -6415,10 +6431,10 @@ fn verify_rsa_pss(
     policy: &SignatureAlgorithmPolicy,
 ) -> std::result::Result<bool, String> {
     use rsa::traits::PublicKeyParts;
-    use rsa::RsaPublicKey;
+    use rsa::PublicKey;
 
-    if cert.tbs_certificate.subject_public_key_info.algorithm.oid != OID_RSA_ENCRYPTION
-        && cert.tbs_certificate.subject_public_key_info.algorithm.oid != OID_RSA_PSS
+    if cert.tbs_certificate().subject_public_key_info().algorithm.oid != OID_RSA_ENCRYPTION
+        && cert.tbs_certificate().subject_public_key_info().algorithm.oid != OID_RSA_PSS
     {
         return Err("RSA-PSS signature is incompatible with signer public key".to_string());
     }
@@ -6427,7 +6443,7 @@ fn verify_rsa_pss(
             let encoded = parameters
                 .to_der()
                 .map_err(|error| format!("RSA-PSS parameters DER: {error}"))?;
-            let params = rsa::pkcs1::RsaPssParams::try_from(encoded.as_slice())
+            let params = rsa::pkcs1::RsaPssParamsOwned::try_from(encoded.as_slice())
                 .map_err(|error| format!("RSA-PSS parameters: {error}"))?;
             if params.mask_gen.oid != OID_MGF1 {
                 return Err("RSA-PSS mask generation algorithm is not MGF1".to_string());
@@ -6449,16 +6465,16 @@ fn verify_rsa_pss(
         );
     }
 
-    let spki = &cert.tbs_certificate.subject_public_key_info;
+    let spki = cert.tbs_certificate().subject_public_key_info();
     let spki_der = spki
         .to_der()
         .map_err(|error| format!("spki encode: {error}"))?;
-    let pubkey = RsaPublicKey::try_from(
+    let pubkey = PublicKey::try_from(
         spki::SubjectPublicKeyInfoRef::try_from(spki_der.as_slice())
             .map_err(|error| format!("spki parse: {error}"))?,
     )
     .map_err(|error| format!("rsa key: {error}"))?;
-    if pubkey.n().bits() < usize::from(policy.min_rsa_key_bits) {
+    if pubkey.n().bit_width() < u32::from(policy.min_rsa_key_bits) {
         return Err("RSA-PSS signer key is smaller than the configured minimum".to_string());
     }
     let digest_len = digest_output_len(digest_oid)
@@ -6470,28 +6486,28 @@ fn verify_rsa_pss(
     let verified = match *digest_oid {
         OID_SHA1 => pubkey
             .verify(
-                rsa::Pss::new_with_salt::<Sha1>(salt_len),
+                rsa::Pss::<Sha1>::new_with_salt(salt_len),
                 &Sha1::digest(payload),
                 signature,
             )
             .is_ok(),
         OID_SHA256 => pubkey
             .verify(
-                rsa::Pss::new_with_salt::<Sha256>(salt_len),
+                rsa::Pss::<Sha256>::new_with_salt(salt_len),
                 &Sha256::digest(payload),
                 signature,
             )
             .is_ok(),
         OID_SHA384 => pubkey
             .verify(
-                rsa::Pss::new_with_salt::<Sha384>(salt_len),
+                rsa::Pss::<Sha384>::new_with_salt(salt_len),
                 &Sha384::digest(payload),
                 signature,
             )
             .is_ok(),
         OID_SHA512 => pubkey
             .verify(
-                rsa::Pss::new_with_salt::<Sha512>(salt_len),
+                rsa::Pss::<Sha512>::new_with_salt(salt_len),
                 &Sha512::digest(payload),
                 signature,
             )
@@ -6509,15 +6525,15 @@ fn verify_ecdsa(
     signature: &[u8],
     policy: &SignatureAlgorithmPolicy,
 ) -> std::result::Result<bool, String> {
-    if cert.tbs_certificate.subject_public_key_info.algorithm.oid != OID_EC_PUBLIC_KEY {
+    if cert.tbs_certificate().subject_public_key_info().algorithm.oid != OID_EC_PUBLIC_KEY {
         return Err("ECDSA signature is incompatible with signer public key".to_string());
     }
     if algorithm.parameters.is_some() {
         return Err("ECDSA signatureAlgorithm parameters must be absent".to_string());
     }
     let curve = cert
-        .tbs_certificate
-        .subject_public_key_info
+        .tbs_certificate()
+        .subject_public_key_info()
         .algorithm
         .parameters
         .as_ref()
@@ -6527,8 +6543,8 @@ fn verify_ecdsa(
     let curve = ObjectIdentifier::from_der(&curve)
         .map_err(|error| format!("EC named-curve parameter: {error}"))?;
     let spki_der = cert
-        .tbs_certificate
-        .subject_public_key_info
+        .tbs_certificate()
+        .subject_public_key_info()
         .to_der()
         .map_err(|error| format!("spki encode: {error}"))?;
 
@@ -6586,16 +6602,16 @@ fn verify_rsa(
 ) -> std::result::Result<bool, String> {
     use rsa::pkcs1v15::Pkcs1v15Sign;
     use rsa::traits::PublicKeyParts;
-    use rsa::RsaPublicKey;
+    use rsa::PublicKey;
 
-    let spki = &cert.tbs_certificate.subject_public_key_info;
+    let spki = cert.tbs_certificate().subject_public_key_info();
     let spki_der = spki.to_der().map_err(|e| format!("spki encode: {e}"))?;
-    let pubkey = RsaPublicKey::try_from(
+    let pubkey = PublicKey::try_from(
         spki::SubjectPublicKeyInfoRef::try_from(spki_der.as_slice())
             .map_err(|e| format!("spki parse: {e}"))?,
     )
     .map_err(|e| format!("rsa key: {e}"))?;
-    if pubkey.n().bits() < usize::from(policy.min_rsa_key_bits) {
+    if pubkey.n().bit_width() < u32::from(policy.min_rsa_key_bits) {
         return Err("RSA signer key is smaller than the configured minimum".to_string());
     }
 
@@ -6902,8 +6918,8 @@ fn ess_issuer_serial_matches(
         return Err("ESS issuerSerial is malformed".to_string());
     }
     let expected_issuer = signer_certificate
-        .tbs_certificate
-        .issuer
+        .tbs_certificate()
+        .issuer()
         .to_der()
         .map_err(|error| format!("signer issuer DER: {error}"))?;
     let issuer_names = der_children(fields[0].value, 16, "ESS issuer GeneralNames")?;
@@ -6918,7 +6934,7 @@ fn ess_issuer_serial_matches(
                 })
     });
     Ok(issuer_matches
-        && fields[1].value == signer_certificate.tbs_certificate.serial_number.as_bytes())
+        && fields[1].value == signer_certificate.tbs_certificate().serial_number().as_bytes())
 }
 
 #[derive(Clone, Copy)]
@@ -7272,7 +7288,7 @@ fn validate_signature_timestamp_token(
         );
         return report;
     };
-    report.tsa_subject = Some(tsa_cert.tbs_certificate.subject.to_string());
+    report.tsa_subject = Some(tsa_cert.tbs_certificate().subject().to_string());
     match verify_signature_algorithm(
         &tsa_cert,
         &token_signer.digest_alg.oid,
@@ -7366,7 +7382,7 @@ fn parse_tst_info(der: &[u8]) -> std::result::Result<ParsedTstInfo, String> {
 }
 
 fn validate_tsa_certificate_usage(cert: &Certificate) -> std::result::Result<(), String> {
-    match cert.tbs_certificate.get::<ExtendedKeyUsage>() {
+    match cert.tbs_certificate().get_extension::<ExtendedKeyUsage>() {
         Ok(Some((_critical, eku))) => {
             if !eku.0.contains(&OID_KP_TIME_STAMPING) {
                 return Err(
@@ -7382,7 +7398,7 @@ fn validate_tsa_certificate_usage(cert: &Certificate) -> std::result::Result<(),
         }
         Err(error) => return Err(format!("TSA ExtendedKeyUsage parse failed: {error}")),
     }
-    match cert.tbs_certificate.get::<KeyUsage>() {
+    match cert.tbs_certificate().get_extension::<KeyUsage>() {
         Ok(Some((_critical, key_usage))) if !key_usage.digital_signature() => {
             Err("TSA certificate KeyUsage does not permit digitalSignature".to_string())
         }
@@ -7461,8 +7477,8 @@ fn find_signer_cert(signed: &SignedData, signer: &SignerInfo) -> SignerCertSelec
         if let CertificateChoices::Certificate(cert) = choice {
             let matched = match &signer.sid {
                 SignerIdentifier::IssuerAndSerialNumber(ias) => {
-                    cert.tbs_certificate.serial_number == ias.serial_number
-                        && cert.tbs_certificate.issuer == ias.issuer
+                    cert.tbs_certificate().serial_number() == &ias.serial_number
+                        && cert.tbs_certificate().issuer() == &ias.issuer
                 }
                 SignerIdentifier::SubjectKeyIdentifier(ski) => cert_subject_key_identifier(cert)
                     .map(|cert_ski| cert_ski == ski.0.as_bytes())
@@ -7491,20 +7507,20 @@ fn find_signer_cert(signed: &SignedData, signer: &SignerInfo) -> SignerCertSelec
 
 fn cert_subject_key_identifier(cert: &Certificate) -> Option<Vec<u8>> {
     let (_, ski) = cert
-        .tbs_certificate
-        .get::<x509_cert::ext::pkix::SubjectKeyIdentifier>()
+        .tbs_certificate()
+        .get_extension::<x509_cert::ext::pkix::SubjectKeyIdentifier>()
         .ok()??;
     Some(ski.0.as_bytes().to_vec())
 }
 
 fn cert_to_info(cert: &Certificate) -> CertInfo {
-    let tbs = &cert.tbs_certificate;
+    let tbs = cert.tbs_certificate();
     CertInfo {
-        subject: tbs.subject.to_string(),
-        issuer: tbs.issuer.to_string(),
-        serial_hex: hex_upper(tbs.serial_number.as_bytes()),
-        not_before: tbs.validity.not_before.to_string(),
-        not_after: tbs.validity.not_after.to_string(),
+        subject: tbs.subject().to_string(),
+        issuer: tbs.issuer().to_string(),
+        serial_hex: hex_upper(tbs.serial_number().as_bytes()),
+        not_before: tbs.validity().not_before.to_string(),
+        not_after: tbs.validity().not_after.to_string(),
     }
 }
 
@@ -7710,11 +7726,10 @@ fn build_detached_cms(
     let signing_key = SigningKey::<Sha256>::new(signer.private_key.clone());
     let cert = signer.signer_certificate();
     let sid = SignerIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
-        issuer: cert.tbs_certificate.issuer.clone(),
-        serial_number: cert.tbs_certificate.serial_number.clone(),
+        issuer: cert.tbs_certificate().issuer().clone(),
+        serial_number: cert.tbs_certificate().serial_number().clone(),
     });
     let mut signer_info = SignerInfoBuilder::new(
-        &signing_key,
         sid,
         digest_algorithm.clone(),
         &content,
@@ -7743,7 +7758,7 @@ fn build_detached_cms(
             .map_err(|e| WellfriendError::MalformedPdf(format!("CMS certificate: {e}")))?;
     }
     builder
-        .add_signer_info::<SigningKey<Sha256>, rsa::pkcs1v15::Signature>(signer_info)
+        .add_signer_info::<SigningKey<Sha256>, rsa::pkcs1v15::Signature>(signer_info, &signing_key)
         .map_err(|e| WellfriendError::MalformedPdf(format!("CMS signature: {e}")))?;
     let content_info = builder
         .build()
@@ -8027,6 +8042,12 @@ fn validation_policy_fingerprint(options: &VerifyOptions) -> String {
 
 #[cfg(test)]
 mod tests {
+
+mod test_leaf_profile {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/test_leaf_profile.rs"));
+}
+use test_leaf_profile::LeafProfile;
+
     use super::*;
     use rsa::pkcs8::EncodePrivateKey as _;
 
@@ -8451,9 +8472,9 @@ mod tests {
         let payload = b"signature_validation rsa-pss parameter regression";
         let signing_key = rsa::pss::SigningKey::<Sha256>::new_with_salt_len(private_key, 32);
         let signature = signing_key
-            .sign_with_rng(&mut rsa::rand_core::OsRng, payload)
+            .sign_with_rng(&mut rsa::rand_core::UnwrapErr(system_random::SysRng), payload)
             .to_vec();
-        let params = rsa::pkcs1::RsaPssParams::new::<Sha256>(32)
+        let params = rsa::pkcs1::RsaPssParamsRef::new::<Sha256>(32)
             .to_der()
             .unwrap();
         let algorithm = AlgorithmIdentifierOwned {
@@ -8511,11 +8532,11 @@ mod tests {
 
     #[test]
     fn rfc3161_signature_timestamp_validates_imprint_tsa_eku_and_path() {
-        let tsa = runtime_test_tsa_signer();
+        let (tsa, root_der) = runtime_test_tsa_signer();
         let signature_value = b"pades_ltv cms signature value";
         let token = build_timestamp_token_for_test(&tsa, signature_value).unwrap();
         let options =
-            VerifyOptions::default().with_trust_anchor_der(tsa.signer_certificate_der().unwrap());
+            VerifyOptions::default().with_trust_anchor_der(root_der);
 
         let report = validate_signature_timestamp_token(
             &token,
@@ -8540,10 +8561,10 @@ mod tests {
 
     #[test]
     fn rfc3161_signature_timestamp_rejects_wrong_imprint() {
-        let tsa = runtime_test_tsa_signer();
+        let (tsa, root_der) = runtime_test_tsa_signer();
         let token = build_timestamp_token_for_test(&tsa, b"other signature").unwrap();
         let options =
-            VerifyOptions::default().with_trust_anchor_der(tsa.signer_certificate_der().unwrap());
+            VerifyOptions::default().with_trust_anchor_der(root_der);
 
         let report = validate_signature_timestamp_token(
             &token,
@@ -8660,54 +8681,58 @@ mod tests {
         assert!(!SignatureAlgorithmPolicy::default().allows_digest(&OID_SHA1));
     }
 
-    fn runtime_test_tsa_signer() -> PdfSigner {
+    fn runtime_test_tsa_signer() -> (PdfSigner, Vec<u8>) {
         use rsa::pkcs8::EncodePublicKey as _;
-        use rsa::rand_core::OsRng;
-        use rsa::RsaPublicKey;
+        use rsa::rand_core::UnwrapErr;
+        use rsa::PublicKey;
         use spki::SubjectPublicKeyInfoOwned;
         use std::str::FromStr;
-        use x509_cert::builder::{Builder, CertificateBuilder, Profile};
+        use x509_cert::builder::{Builder, CertificateBuilder};
         use x509_cert::name::Name;
         use x509_cert::serial_number::SerialNumber;
         use x509_cert::time::{Time, Validity};
 
-        let mut rng = OsRng;
-        let private_key = RsaPrivateKey::new(&mut rng, 2048).expect("RSA key");
-        let signing_key = SigningKey::<Sha256>::new(private_key.clone());
-        let public_key = RsaPublicKey::from(&private_key);
+        let mut rng = UnwrapErr(system_random::SysRng);
+        let private_key = PrivateKey::new(&mut rng, 2048).expect("RSA key");
+        let public_key = PublicKey::from(&private_key);
         let spki_der = public_key.to_public_key_der().expect("SPKI DER");
         let spki = SubjectPublicKeyInfoOwned::try_from(spki_der.as_bytes()).expect("SPKI parse");
         let subject = Name::from_str("CN=Wellfriend PadesLTV TSA,O=Wellfriend,C=US").expect("name");
-        let validity = Validity {
-            not_before: Time::from(
+        let validity = Validity::new(Time::from(
                 GeneralizedTime::from_unix_duration(std::time::Duration::from_secs(1_704_067_200))
                     .expect("notBefore"),
-            ),
-            not_after: Time::from(
+            ), Time::from(
                 GeneralizedTime::from_unix_duration(std::time::Duration::from_secs(1_893_456_000))
                     .expect("notAfter"),
-            ),
-        };
+            ));
+        let root_key = PrivateKey::new(&mut rng, 2048).expect("root RSA key");
+        let root_signer = SigningKey::<Sha256>::new(root_key.clone());
+        let root_name = Name::from_str("CN=Wellfriend Test Timestamp Root,O=Wellfriend,C=US")
+            .expect("root name");
+        let root_public = PublicKey::from(&root_key).to_public_key_der().expect("root SPKI DER");
+        let root_spki = SubjectPublicKeyInfoOwned::try_from(root_public.as_bytes()).expect("root SPKI");
+        let root_profile = x509_cert::builder::profile::cabf::Root::new(false, root_name.clone())
+            .expect("root profile");
+        let root = CertificateBuilder::new(root_profile, SerialNumber::from(24u32), validity.clone(), root_spki)
+            .expect("root builder")
+            .build::<_, rsa::pkcs1v15::Signature>(&root_signer)
+            .expect("root certificate");
         let mut builder = CertificateBuilder::new(
-            Profile::Leaf {
-                issuer: subject.clone(),
-                enable_key_agreement: false,
-                enable_key_encipherment: false,
-            },
+            LeafProfile { subject, issuer: Some(root_name), key_encipherment: false },
             SerialNumber::from(25u32),
             validity,
-            subject,
             spki,
-            &signing_key,
         )
         .expect("cert builder");
         builder
             .add_extension(&ExtendedKeyUsage(vec![OID_KP_TIME_STAMPING]))
             .expect("timestamping EKU");
-        let cert = builder.build::<rsa::pkcs1v15::Signature>().expect("cert");
+        let cert = builder.build::<_, rsa::pkcs1v15::Signature>(&root_signer).expect("cert");
         let key_der = private_key.to_pkcs8_der().expect("private key DER");
         let cert_der = cert.to_der().expect("certificate DER");
-        PdfSigner::from_der(key_der.as_bytes(), &cert_der, &[]).expect("TSA signer parses")
+        let root_der = root.to_der().expect("root DER");
+        let tsa = PdfSigner::from_der(key_der.as_bytes(), &cert_der, &[]).expect("TSA signer parses");
+        (tsa, root_der)
     }
 
     fn build_timestamp_token_for_test(
@@ -8729,8 +8754,8 @@ mod tests {
         let signing_key = SigningKey::<Sha256>::new(signer.private_key.clone());
         let cert = signer.signer_certificate();
         let sid = SignerIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
-            issuer: cert.tbs_certificate.issuer.clone(),
-            serial_number: cert.tbs_certificate.serial_number.clone(),
+            issuer: cert.tbs_certificate().issuer().clone(),
+            serial_number: cert.tbs_certificate().serial_number().clone(),
         });
         let mut builder = SignedDataBuilder::new(&content);
         builder
@@ -8740,10 +8765,10 @@ mod tests {
             .add_certificate(CertificateChoices::Certificate(cert.clone()))
             .map_err(|error| error.to_string())?;
         let signer_info =
-            SignerInfoBuilder::new(&signing_key, sid, digest_algorithm, &content, None)
+            SignerInfoBuilder::new(sid, digest_algorithm, &content, None)
                 .map_err(|error| error.to_string())?;
         builder
-            .add_signer_info::<SigningKey<Sha256>, rsa::pkcs1v15::Signature>(signer_info)
+            .add_signer_info::<SigningKey<Sha256>, rsa::pkcs1v15::Signature>(signer_info, &signing_key)
             .map_err(|error| error.to_string())?;
         builder
             .build()
@@ -8791,8 +8816,8 @@ mod tests {
         };
         let certificate = signer.signer_certificate();
         let sid = SignerIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
-            issuer: certificate.tbs_certificate.issuer.clone(),
-            serial_number: certificate.tbs_certificate.serial_number.clone(),
+            issuer: certificate.tbs_certificate().issuer().clone(),
+            serial_number: certificate.tbs_certificate().serial_number().clone(),
         });
         let mut builder = SignedDataBuilder::new(&content);
         builder
@@ -8807,7 +8832,6 @@ mod tests {
         for marker in [1_u8, 2_u8] {
             let signing_key = SigningKey::<Sha256>::new(signer.private_key.clone());
             let mut signer_info = SignerInfoBuilder::new(
-                &signing_key,
                 sid.clone(),
                 digest_algorithm.clone(),
                 &content,
@@ -8834,7 +8858,7 @@ mod tests {
                 })
                 .map_err(|error| error.to_string())?;
             builder
-                .add_signer_info::<SigningKey<Sha256>, rsa::pkcs1v15::Signature>(signer_info)
+                .add_signer_info::<SigningKey<Sha256>, rsa::pkcs1v15::Signature>(signer_info, &signing_key)
                 .map_err(|error| error.to_string())?;
         }
         builder

@@ -21,11 +21,11 @@ use rsa::pkcs1::DecodeRsaPrivateKey;
 use rsa::pkcs1v15::Pkcs1v15Encrypt;
 use rsa::pkcs8::DecodePrivateKey;
 use rsa::pkcs8::DecodePublicKey;
-use rsa::rand_core::OsRng;
+use rsa::rand_core::UnwrapErr;
 use rsa::traits::PublicKeyParts;
-use rsa::{Oaep, RsaPrivateKey, RsaPublicKey};
+use rsa::{Oaep, PrivateKey, PublicKey};
 use sha1::Sha1;
-use sha2::{Digest, Sha256, Sha384, Sha512};
+use rsa::sha2::{Digest, Sha256, Sha384, Sha512};
 use spki::AlgorithmIdentifierOwned;
 use x509_cert::ext::pkix::SubjectKeyIdentifier;
 use x509_cert::Certificate;
@@ -63,7 +63,7 @@ pub struct PubSecIdentity {
     certificate: Certificate,
     certificate_der_sha256: [u8; 32],
     subject_key_identifier: Option<Vec<u8>>,
-    private_key: RsaPrivateKey,
+    private_key: PrivateKey,
 }
 
 /// Public recipient certificate used when writing `/Adobe.PubSec` PDFs.
@@ -74,7 +74,7 @@ pub struct PubSecIdentity {
 pub struct PubSecRecipientCertificate {
     certificate: Certificate,
     certificate_der_sha256: [u8; 32],
-    public_key: RsaPublicKey,
+    public_key: PublicKey,
     subject_key_identifier: Option<Vec<u8>>,
 }
 
@@ -113,10 +113,10 @@ impl PubSecRecipientCertificate {
         certificate: Certificate,
         certificate_der: Vec<u8>,
     ) -> Result<Self> {
-        let public_key = RsaPublicKey::from_public_key_der(
+        let public_key = PublicKey::from_public_key_der(
             &certificate
-                .tbs_certificate
-                .subject_public_key_info
+                .tbs_certificate()
+                .subject_public_key_info()
                 .to_der()
                 .map_err(|e| {
                     WellfriendError::MalformedPdf(format!("PubSec certificate SPKI encode: {e}"))
@@ -131,8 +131,8 @@ impl PubSecRecipientCertificate {
         let mut certificate_der_sha256 = [0u8; 32];
         certificate_der_sha256.copy_from_slice(&digest);
         let subject_key_identifier = certificate
-            .tbs_certificate
-            .get::<SubjectKeyIdentifier>()
+            .tbs_certificate()
+            .get_extension::<SubjectKeyIdentifier>()
             .map_err(|e| WellfriendError::MalformedPdf(format!("PubSec certificate SKI: {e}")))?
             .map(|(_, ski)| ski.0.as_bytes().to_vec());
         Ok(Self {
@@ -208,8 +208,8 @@ impl PubSecIdentity {
     pub fn from_der(certificate_der: &[u8], private_key_der: &[u8]) -> Result<Self> {
         let certificate = Certificate::from_der(certificate_der)
             .map_err(|e| WellfriendError::MalformedPdf(format!("PubSec certificate DER: {e}")))?;
-        let private_key = RsaPrivateKey::from_pkcs8_der(private_key_der)
-            .or_else(|_| RsaPrivateKey::from_pkcs1_der(private_key_der))
+        let private_key = PrivateKey::from_pkcs8_der(private_key_der)
+            .or_else(|_| PrivateKey::from_pkcs1_der(private_key_der))
             .map_err(|e| {
                 WellfriendError::UnsupportedFeature(format!(
                     "PubSec RSA private key parse failed or encrypted key unsupported: {e}"
@@ -229,7 +229,7 @@ impl PubSecIdentity {
         let certificate = Certificate::from_der(certificate_der)
             .map_err(|e| WellfriendError::MalformedPdf(format!("PubSec certificate DER: {e}")))?;
         let private_key =
-            RsaPrivateKey::from_pkcs8_encrypted_der(encrypted_private_key_der, password).map_err(
+            PrivateKey::from_pkcs8_encrypted_der(encrypted_private_key_der, password).map_err(
                 |e| {
                     WellfriendError::EncryptedPdf(format!(
                         "PubSec encrypted PKCS#8 private key could not be decrypted or parsed: {e}"
@@ -246,8 +246,8 @@ impl PubSecIdentity {
         let certificate_der = certificate.to_der().map_err(|e| {
             WellfriendError::MalformedPdf(format!("PubSec certificate encode: {e}"))
         })?;
-        let private_key = RsaPrivateKey::from_pkcs8_pem(private_key_pem)
-            .or_else(|_| RsaPrivateKey::from_pkcs1_pem(private_key_pem))
+        let private_key = PrivateKey::from_pkcs8_pem(private_key_pem)
+            .or_else(|_| PrivateKey::from_pkcs1_pem(private_key_pem))
             .map_err(|e| {
                 WellfriendError::UnsupportedFeature(format!(
                     "PubSec RSA private key PEM parse failed or encrypted key unsupported: {e}"
@@ -269,7 +269,7 @@ impl PubSecIdentity {
             WellfriendError::MalformedPdf(format!("PubSec certificate encode: {e}"))
         })?;
         let private_key =
-            RsaPrivateKey::from_pkcs8_encrypted_pem(encrypted_private_key_pem, password).map_err(
+            PrivateKey::from_pkcs8_encrypted_pem(encrypted_private_key_pem, password).map_err(
                 |e| {
                     WellfriendError::EncryptedPdf(format!(
                 "PubSec encrypted PKCS#8 private key PEM could not be decrypted or parsed: {e}"
@@ -380,7 +380,7 @@ impl PubSecIdentity {
     /// future HSM/keystore adapters that never expose private-key bytes.
     pub fn from_rsa_private_key(
         certificate: Certificate,
-        private_key: RsaPrivateKey,
+        private_key: PrivateKey,
     ) -> Result<Self> {
         let certificate_der = certificate.to_der().map_err(|e| {
             WellfriendError::MalformedPdf(format!("PubSec certificate encode: {e}"))
@@ -391,13 +391,13 @@ impl PubSecIdentity {
     fn from_parts(
         certificate: Certificate,
         certificate_der: &[u8],
-        private_key: RsaPrivateKey,
+        private_key: PrivateKey,
     ) -> Result<Self> {
         let digest = Sha256::digest(certificate_der);
         let mut certificate_der_sha256 = [0u8; 32];
         certificate_der_sha256.copy_from_slice(&digest);
         let certificate_public_key = certificate_rsa_public_key(&certificate)?;
-        let private_public_key = RsaPublicKey::from(&private_key);
+        let private_public_key = PublicKey::from(&private_key);
         if certificate_public_key.n() != private_public_key.n()
             || certificate_public_key.e() != private_public_key.e()
         {
@@ -406,8 +406,8 @@ impl PubSecIdentity {
             ));
         }
         let subject_key_identifier = certificate
-            .tbs_certificate
-            .get::<SubjectKeyIdentifier>()
+            .tbs_certificate()
+            .get_extension::<SubjectKeyIdentifier>()
             .map_err(|e| WellfriendError::MalformedPdf(format!("PubSec certificate SKI: {e}")))?
             .map(|(_, ski)| ski.0.as_bytes().to_vec());
         Ok(Self {
@@ -427,8 +427,8 @@ impl PubSecIdentity {
         match rid {
             RecipientIdentifier::IssuerAndSerialNumber(iasn) => issuer_serial_match(
                 iasn,
-                &self.certificate.tbs_certificate.issuer,
-                &self.certificate.tbs_certificate.serial_number,
+                self.certificate.tbs_certificate().issuer(),
+                self.certificate.tbs_certificate().serial_number(),
             ),
             RecipientIdentifier::SubjectKeyIdentifier(ski) => self
                 .subject_key_identifier
@@ -438,11 +438,11 @@ impl PubSecIdentity {
     }
 }
 
-fn certificate_rsa_public_key(certificate: &Certificate) -> Result<RsaPublicKey> {
-    RsaPublicKey::from_public_key_der(
+fn certificate_rsa_public_key(certificate: &Certificate) -> Result<PublicKey> {
+    PublicKey::from_public_key_der(
         &certificate
-            .tbs_certificate
-            .subject_public_key_info
+            .tbs_certificate()
+            .subject_public_key_info()
             .to_der()
             .map_err(|e| {
                 WellfriendError::MalformedPdf(format!("PubSec certificate SPKI encode: {e}"))
@@ -480,21 +480,21 @@ fn parse_certificate_bytes(bytes: &[u8]) -> Result<(Certificate, Vec<u8>)> {
     }
 }
 
-fn parse_rsa_private_key_bytes(bytes: &[u8]) -> Result<RsaPrivateKey> {
+fn parse_rsa_private_key_bytes(bytes: &[u8]) -> Result<PrivateKey> {
     if looks_like_pem(bytes) {
         let pem = std::str::from_utf8(bytes).map_err(|e| {
             WellfriendError::MalformedPdf(format!("PubSec private-key PEM UTF-8: {e}"))
         })?;
-        RsaPrivateKey::from_pkcs8_pem(pem)
-            .or_else(|_| RsaPrivateKey::from_pkcs1_pem(pem))
+        PrivateKey::from_pkcs8_pem(pem)
+            .or_else(|_| PrivateKey::from_pkcs1_pem(pem))
             .map_err(|e| {
                 WellfriendError::UnsupportedFeature(format!(
                     "PubSec RSA private key PEM parse failed or encrypted key unsupported: {e}"
                 ))
             })
     } else {
-        RsaPrivateKey::from_pkcs8_der(bytes)
-            .or_else(|_| RsaPrivateKey::from_pkcs1_der(bytes))
+        PrivateKey::from_pkcs8_der(bytes)
+            .or_else(|_| PrivateKey::from_pkcs1_der(bytes))
             .map_err(|e| {
                 WellfriendError::UnsupportedFeature(format!(
                     "PubSec RSA private key DER parse failed or encrypted key unsupported: {e}"
@@ -1030,8 +1030,8 @@ fn build_cms_enveloped_data_for_recipient(
     let rid = match id_mode {
         PubSecRecipientIdMode::IssuerAndSerial => {
             RecipientIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
-                issuer: recipient.certificate.tbs_certificate.issuer.clone(),
-                serial_number: recipient.certificate.tbs_certificate.serial_number.clone(),
+                issuer: recipient.certificate.tbs_certificate().issuer().clone(),
+                serial_number: recipient.certificate.tbs_certificate().serial_number().clone(),
             })
         }
         PubSecRecipientIdMode::SubjectKeyIdentifier => {
@@ -1047,11 +1047,9 @@ fn build_cms_enveloped_data_for_recipient(
             ))
         }
     };
-    let mut recipient_rng = OsRng;
     let recipient_info = KeyTransRecipientInfoBuilder::new(
         rid,
         KeyEncryptionInfo::Rsa(recipient.public_key.clone()),
-        &mut recipient_rng,
     )
     .map_err(|e| WellfriendError::MalformedPdf(format!("PubSec CMS recipient builder: {e}")))?;
     let mut builder = EnvelopedDataBuilder::new(None, payload, content_alg, None)
@@ -1059,7 +1057,7 @@ fn build_cms_enveloped_data_for_recipient(
     builder
         .add_recipient_info(recipient_info)
         .map_err(|e| WellfriendError::MalformedPdf(format!("PubSec CMS add recipient: {e}")))?;
-    let mut content_rng = OsRng;
+    let mut content_rng = UnwrapErr(system_random::SysRng);
     let enveloped = builder
         .build_with_rng(&mut content_rng)
         .map_err(|e| WellfriendError::MalformedPdf(format!("PubSec CMS build: {e}")))?;
@@ -1172,14 +1170,21 @@ fn recover_cms_enveloped_payload(cms_der: &[u8], provider: &PubSecKeyProvider) -
             if !identity.matches_recipient(&ktri.rid) {
                 continue;
             }
-            let mut cek = decrypt_key_transport(ktri, identity)?;
+            let mut cek = match decrypt_key_transport(ktri, identity) {
+                Ok(key) => key,
+                Err(error) if error.kind() == crate::error::ErrorKind::Encrypted => continue,
+                Err(error) => return Err(error),
+            };
             let result = decrypt_cms_content(
                 &enveloped.encrypted_content.content_enc_alg,
                 &cek,
                 encrypted_content.as_bytes(),
             );
             cek.zeroize();
-            return result;
+            match result {
+                Err(error) if error.kind() == crate::error::ErrorKind::Encrypted => continue,
+                result => return result,
+            }
         }
     }
     if !unsupported.is_empty()
@@ -1221,7 +1226,7 @@ fn decrypt_key_transport(
             identity.private_key.size()
         )));
     }
-    let mut rng = OsRng;
+    let mut rng = UnwrapErr(system_random::SysRng);
     if ktri.key_enc_alg.oid == const_oid::db::rfc5912::RSA_ENCRYPTION {
         return identity
             .private_key
@@ -1231,10 +1236,8 @@ fn decrypt_key_transport(
             });
     }
     if ktri.key_enc_alg.oid == const_oid::db::rfc5912::ID_RSAES_OAEP {
-        let padding = oaep_padding_from_params(&ktri.key_enc_alg)?;
-        return identity
-            .private_key
-            .decrypt_blinded(&mut rng, padding, encrypted_key)
+        let (hash, mgf_hash) = oaep_digests_from_params(&ktri.key_enc_alg)?;
+        return decrypt_oaep(&identity.private_key, hash, mgf_hash, encrypted_key)
             .map_err(|_| {
                 WellfriendError::EncryptedPdf("PubSec RSA-OAEP key transport failed".to_string())
             });
@@ -1263,7 +1266,7 @@ enum OaepDigest {
     Sha512,
 }
 
-fn oaep_padding_from_params(alg: &AlgorithmIdentifierOwned) -> Result<Oaep> {
+fn oaep_digests_from_params(alg: &AlgorithmIdentifierOwned) -> Result<(OaepDigest, OaepDigest)> {
     let params = match alg.parameters.as_ref() {
         None => RsaesOaepParams {
             hash_algorithm: None,
@@ -1292,11 +1295,7 @@ fn oaep_padding_from_params(alg: &AlgorithmIdentifierOwned) -> Result<Oaep> {
         Some(alg) => parse_mgf1_hash_algorithm(alg)?,
     };
     validate_oaep_p_source(params.p_source_algorithm.as_ref())?;
-    Ok(Oaep {
-        digest: oaep_digest_box(hash),
-        mgf_digest: oaep_digest_box(mgf_hash),
-        label: None,
-    })
+    Ok((hash, mgf_hash))
 }
 
 fn parse_oaep_hash_algorithm(
@@ -1388,12 +1387,32 @@ fn validate_absent_or_null_params(
     }
 }
 
-fn oaep_digest_box(digest: OaepDigest) -> Box<dyn sha2::digest::DynDigest + Send + Sync> {
-    match digest {
-        OaepDigest::Sha1 => Box::new(Sha1::new()),
-        OaepDigest::Sha256 => Box::new(Sha256::new()),
-        OaepDigest::Sha384 => Box::new(Sha384::new()),
-        OaepDigest::Sha512 => Box::new(Sha512::new()),
+fn decrypt_oaep(
+    key: &PrivateKey,
+    hash: OaepDigest,
+    mgf_hash: OaepDigest,
+    ciphertext: &[u8],
+) -> rsa::Result<Vec<u8>> {
+    use rsa::sha2::digest::FixedOutputReset;
+
+    fn with_hash<D: Digest + FixedOutputReset>(
+        key: &PrivateKey,
+        mgf_hash: OaepDigest,
+        ciphertext: &[u8],
+    ) -> rsa::Result<Vec<u8>> {
+        match mgf_hash {
+            OaepDigest::Sha1 => key.decrypt(Oaep::<D, Sha1>::new_with_mgf_hash(), ciphertext),
+            OaepDigest::Sha256 => key.decrypt(Oaep::<D, Sha256>::new_with_mgf_hash(), ciphertext),
+            OaepDigest::Sha384 => key.decrypt(Oaep::<D, Sha384>::new_with_mgf_hash(), ciphertext),
+            OaepDigest::Sha512 => key.decrypt(Oaep::<D, Sha512>::new_with_mgf_hash(), ciphertext),
+        }
+    }
+
+    match hash {
+        OaepDigest::Sha1 => with_hash::<Sha1>(key, mgf_hash, ciphertext),
+        OaepDigest::Sha256 => with_hash::<Sha256>(key, mgf_hash, ciphertext),
+        OaepDigest::Sha384 => with_hash::<Sha384>(key, mgf_hash, ciphertext),
+        OaepDigest::Sha512 => with_hash::<Sha512>(key, mgf_hash, ciphertext),
     }
 }
 
@@ -1456,10 +1475,10 @@ where
 {
     use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
     if content_key.len() != expected_key_len {
-        return Err(WellfriendError::MalformedPdf(format!(
-            "PubSec CMS {label} content key must be {expected_key_len} bytes, got {}",
-            content_key.len()
-        )));
+        // RSA implicit rejection can yield a synthetic key of arbitrary length.
+        return Err(WellfriendError::EncryptedPdf(
+            "PubSec CMS content decryption failed".into(),
+        ));
     }
     if ciphertext.is_empty() || !ciphertext.len().is_multiple_of(16) {
         return Err(WellfriendError::MalformedPdf(format!(
@@ -1481,6 +1500,11 @@ where
 
 #[cfg(test)]
 pub(crate) mod test_support {
+mod test_leaf_profile {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/test_leaf_profile.rs"));
+}
+use test_leaf_profile::LeafProfile;
+
     use cms::builder::{
         ContentEncryptionAlgorithm, EnvelopedDataBuilder, KeyEncryptionInfo,
         KeyTransRecipientInfoBuilder,
@@ -1492,64 +1516,56 @@ pub(crate) mod test_support {
     use der::{AnyRef, Encode};
     use rsa::pkcs1v15::SigningKey;
     use rsa::pkcs8::EncodePublicKey;
-    use rsa::rand_core::OsRng;
-    use rsa::{RsaPrivateKey, RsaPublicKey};
-    use sha2::Sha256;
+    use rsa::rand_core::UnwrapErr;
+    use rsa::{PrivateKey, PublicKey};
+    use rsa::sha2::Sha256;
     use spki::SubjectPublicKeyInfoOwned;
     use std::str::FromStr;
     use std::time::Duration;
-    use x509_cert::builder::{Builder, CertificateBuilder, Profile};
+    use x509_cert::builder::{Builder, CertificateBuilder};
     use x509_cert::name::Name;
     use x509_cert::serial_number::SerialNumber;
     use x509_cert::time::Validity;
     use x509_cert::Certificate;
 
-    pub(crate) fn ephemeral_identity() -> (Certificate, RsaPrivateKey) {
-        let mut rng = OsRng;
-        let private_key = RsaPrivateKey::new(&mut rng, 2048).expect("RSA key");
+    pub(crate) fn ephemeral_identity() -> (Certificate, PrivateKey) {
+        let mut rng = UnwrapErr(system_random::SysRng);
+        let private_key = PrivateKey::new(&mut rng, 2048).expect("RSA key");
         let signing_key = SigningKey::<Sha256>::new(private_key.clone());
-        let public_key = RsaPublicKey::from(&private_key);
+        let public_key = PublicKey::from(&private_key);
         let spki_der = public_key.to_public_key_der().expect("SPKI DER");
         let spki = SubjectPublicKeyInfoOwned::try_from(spki_der.as_bytes()).expect("SPKI parse");
         let subject = Name::from_str("CN=Wellfriend PubSec Test,O=Wellfriend,C=US").expect("name");
         let validity = Validity::from_now(Duration::from_secs(3600)).expect("validity");
         let builder = CertificateBuilder::new(
-            Profile::Leaf {
-                issuer: subject.clone(),
-                enable_key_agreement: false,
-                enable_key_encipherment: true,
-            },
+            LeafProfile { subject, issuer: None, key_encipherment: true },
             SerialNumber::from(23u32),
             validity,
-            subject,
             spki,
-            &signing_key,
         )
         .expect("cert builder");
-        let cert = builder.build::<rsa::pkcs1v15::Signature>().expect("cert");
+        let cert = builder.build::<_, rsa::pkcs1v15::Signature>(&signing_key).expect("cert");
         (cert, private_key)
     }
 
     pub(crate) fn build_cms_enveloped_data(
         cert: &Certificate,
-        public_key: RsaPublicKey,
+        public_key: PublicKey,
         payload: &[u8],
     ) -> Vec<u8> {
         let rid = RecipientIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
-            issuer: cert.tbs_certificate.issuer.clone(),
-            serial_number: cert.tbs_certificate.serial_number.clone(),
+            issuer: cert.tbs_certificate().issuer().clone(),
+            serial_number: cert.tbs_certificate().serial_number().clone(),
         });
-        let mut recipient_rng = OsRng;
-        let recipient = KeyTransRecipientInfoBuilder::new(
+            let recipient = KeyTransRecipientInfoBuilder::new(
             rid,
             KeyEncryptionInfo::Rsa(public_key),
-            &mut recipient_rng,
-        )
+            )
         .expect("recipient");
         let mut builder =
             EnvelopedDataBuilder::new(None, payload, ContentEncryptionAlgorithm::Aes128Cbc, None)
                 .expect("enveloped builder");
-        let mut content_rng = OsRng;
+        let mut content_rng = UnwrapErr(system_random::SysRng);
         let enveloped = builder
             .add_recipient_info(recipient)
             .expect("add recipient")
@@ -1567,6 +1583,7 @@ pub(crate) mod test_support {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     use crate::crypto::encrypt_bytes_by_method;
     use crate::ContentEngine;
@@ -1574,7 +1591,7 @@ mod tests {
     use cms::content_info::CmsVersion;
     use cms::enveloped_data::EncryptedKey;
     use rsa::pkcs8::EncodePrivateKey;
-    use rsa::RsaPublicKey;
+    use rsa::PublicKey;
 
     #[test]
     fn cms_recovers_seed_permissions_and_matches_issuer_serial() {
@@ -1583,7 +1600,7 @@ mod tests {
         payload.extend_from_slice(&0xFFFF_FFFCu32.to_be_bytes());
         let cms = test_support::build_cms_enveloped_data(
             &cert,
-            RsaPublicKey::from(&private_key),
+            PublicKey::from(&private_key),
             &payload,
         );
         let provider = PubSecKeyProvider::single(
@@ -1601,7 +1618,7 @@ mod tests {
         payload.extend_from_slice(&0xFFFF_FFFCu32.to_be_bytes());
         let cms = test_support::build_cms_enveloped_data(
             &cert,
-            RsaPublicKey::from(&private_key),
+            PublicKey::from(&private_key),
             &payload,
         );
         let provider = PubSecKeyProvider::single(
@@ -1615,11 +1632,11 @@ mod tests {
     #[test]
     fn rsa_oaep_explicit_sha256_mgf1_sha1_parameters_decrypt_key_transport() {
         let (cert, private_key) = test_support::ephemeral_identity();
-        let public_key = RsaPublicKey::from(&private_key);
+        let public_key = PublicKey::from(&private_key);
         let cek = b"0123456789ABCDEF";
-        let mut rng = OsRng;
+        let mut rng = UnwrapErr(system_random::SysRng);
         let encrypted_key = public_key
-            .encrypt(&mut rng, Oaep::new_with_mgf_hash::<Sha256, Sha1>(), cek)
+            .encrypt(&mut rng, Oaep::<Sha256, Sha1>::new_with_mgf_hash(), cek)
             .unwrap();
         let key_enc_alg = oaep_algorithm_identifier(
             Some(const_oid::db::rfc5912::ID_SHA_256),
@@ -1629,8 +1646,8 @@ mod tests {
         let ktri = KeyTransRecipientInfo {
             version: CmsVersion::V0,
             rid: RecipientIdentifier::IssuerAndSerialNumber(IssuerAndSerialNumber {
-                issuer: cert.tbs_certificate.issuer.clone(),
-                serial_number: cert.tbs_certificate.serial_number.clone(),
+                issuer: cert.tbs_certificate().issuer().clone(),
+                serial_number: cert.tbs_certificate().serial_number().clone(),
             }),
             key_enc_alg,
             enc_key: EncryptedKey::new(encrypted_key).unwrap(),
@@ -1648,7 +1665,7 @@ mod tests {
         payload.extend_from_slice(&0xFFFF_FFFCu32.to_be_bytes());
         let cms = test_support::build_cms_enveloped_data(
             &cert,
-            RsaPublicKey::from(&private_key),
+            PublicKey::from(&private_key),
             &payload,
         );
         let file_key =
@@ -1760,9 +1777,10 @@ mod tests {
         let (cert, private_key) = test_support::ephemeral_identity();
         let cert_der = cert.to_der().unwrap();
         let password = b"pkcs8 test password";
-        let mut rng = OsRng;
-        let encrypted = private_key
-            .to_pkcs8_encrypted_der(&mut rng, password)
+        let key_der = private_key.to_pkcs8_der().unwrap();
+        let encrypted = pkcs8::PrivateKeyInfoRef::try_from(key_der.as_bytes())
+            .unwrap()
+            .encrypt_with_rng(&mut system_random::SysRng, password)
             .unwrap();
         let identity =
             PubSecIdentity::from_encrypted_pkcs8_der(&cert_der, encrypted.as_bytes(), password)

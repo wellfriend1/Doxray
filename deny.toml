@@ -1,0 +1,45 @@
+[advisories]
+version = 2
+yanked = "warn"
+
+[licenses]
+version = 2
+confidence-threshold = 0.8
+unused-allowed-license = "allow"
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "bzip2-1.0.6",
+    "CC0-1.0",
+    "FTL",
+    "IJG",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "Zlib",
+]
+exceptions = [
+    # Preserve the trust-store data notice on redistribution.
+    { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots@1.0.11" },
+    # File-level source availability and notice obligations apply on redistribution.
+    { allow = ["MPL-2.0"], crate = "avif-parse@2.1.0" },
+    # Fuzzing-only target (`cfg(fuzzing)`), never built into a shipped target.
+    { allow = ["NCSA"], crate = "libfuzzer-sys@0.4.13" },
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

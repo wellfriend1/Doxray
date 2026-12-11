@@ -22,6 +22,8 @@ pub struct HttpClientConfig {
     /// Permit `http://` to 127.0.0.1 / ::1 / localhost (local model servers
     /// and recorded-fixture tests). Off by default.
     pub allow_loopback_http: bool,
+    /// Optional explicitly configured SOCKS5 tunnel on 127.0.0.1, with remote DNS.
+    pub loopback_socks_port: Option<u16>,
 }
 
 impl HttpClientConfig {
@@ -35,6 +37,7 @@ impl HttpClientConfig {
             total_timeout: Duration::from_secs(300),
             max_response_bytes: 8 * 1024 * 1024,
             allow_loopback_http: false,
+            loopback_socks_port: None,
         }
     }
 
@@ -212,12 +215,21 @@ pub struct HttpClient {
 
 impl HttpClient {
     pub fn new(config: HttpClientConfig) -> Result<Self, ModelError> {
-        let inner = reqwest::Client::builder()
+        let mut builder = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(config.connect_timeout)
             .timeout(config.total_timeout)
             .https_only(!config.allow_loopback_http)
-            .no_proxy()
+            .no_proxy();
+        if let Some(port) = config.loopback_socks_port {
+            if port == 0 || config.allow_loopback_http {
+                return Err(ModelError::config("A SOCKS tunnel requires a nonzero port and HTTPS."));
+            }
+            let proxy = reqwest::Proxy::https(format!("socks5h://127.0.0.1:{port}"))
+                .map_err(|_| ModelError::config("The explicit SOCKS tunnel is invalid."))?;
+            builder = builder.proxy(proxy);
+        }
+        let inner = builder
             .build()
             .map_err(|_| ModelError::config("The HTTPS client could not be built."))?;
         Ok(HttpClient { inner, config })

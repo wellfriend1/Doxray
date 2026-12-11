@@ -22,6 +22,7 @@ hkdf = "0.12"
 sha2 = { version = "0.10", features = ["oid"] }
 flate2 = { version = "1", features = ["zlib-rs"] }
 getrandom = "0.2"
+system-random = { package = "getrandom", version = "0.4", features = ["sys_rng"] }
 tempfile = "3"
 hayro-ccitt = "0.3"
 hayro-jbig2 = { version = "0.3", default-features = false, features = ["std"] }
@@ -65,25 +66,27 @@ cassowary = "0.3.0"
 # separate pattern provenance at runtime instead of guessing unsupported
 # languages with English rules.
 hyphenation = { version = "0.8.4", default-features = false, features = ["embed_all"] }
-url = "2.5"
+url = "2.5.9"
 wide = "1.6"
-cms = { version = "0.2", features = ["builder"] }
-x509-cert = "0.2"
-pkix-path = { version = "0.3.2", features = ["rustcrypto", "std"] }
-pkix-path-builder = { version = "0.3.2", features = ["std"] }
-pkix-revocation = { version = "0.3.3", features = ["crl", "ocsp"] }
-x509-ocsp = { version = "0.2.1", features = ["builder", "std"] }
-rsa = { version = "0.9", features = ["sha2"] }
-p256 = { version = "0.13", features = ["ecdsa"] }
-p384 = { version = "0.13", features = ["ecdsa"] }
-pkcs8 = { version = "0.10", features = ["encryption", "pem"] }
-sha1 = { version = "0.10", features = ["oid"] }
-const-oid = "0.9"
-der = { version = "0.7", features = ["oid"] }
-spki = "0.7"
+# PKIX uses a 513-element WNAF buffer for Brainpool P-512.
+hybrid-array = "0.4.15"
+cms = { version = "=0.3.0-rc.2", features = ["builder"] }
+x509-cert = "0.3"
+pkix-path = { version = "0.7.1", features = ["rustcrypto", "std"] }
+pkix-path-builder = { version = "0.6.2", features = ["std"] }
+pkix-revocation = { version = "0.6.2", features = ["crl", "ocsp"] }
+x509-ocsp = { version = "=0.3.0-rc.1", features = ["builder", "std"] }
+rsa = { version = "0.10", features = ["pkcs1v15", "pkcs5", "getrandom"] }
+p256 = { version = "0.14", features = ["ecdsa"] }
+p384 = { version = "0.14", features = ["ecdsa"] }
+pkcs8 = { version = "0.11", features = ["encryption", "pem"] }
+sha1 = { version = "0.11", features = ["oid"] }
+const-oid = "0.10"
+der = { version = "0.8", features = ["oid"] }
+spki = "0.8"
 subtle = "2"
 zeroize = "1"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9.6.0", default-features = false, features = ["deflate-flate2"] }
 zopfli = { version = "0.8.3", default-features = false, features = ["std", "zlib"] }
 # XMP metadata merge (edit-metadata) and EPUB package/XHTML writing (MIT).
 quick-xml = "=0.42.0"
@@ -91,7 +94,7 @@ quick-xml = "=0.42.0"
 # Apache-2.0; csv is Unlicense OR MIT). SVG stays vector through svg2pdf and
 # shares rustybuzz/ttf-parser with the authoring stack (usvg is used through
 # svg2pdf's re-export); nothing is fetched.
-pulldown-cmark = { version = "=0.13.4", default-features = false }
+pulldown-cmark = { version = "=0.13.6", default-features = false }
 csv = "=1.4.0"
 svg2pdf = { version = "=0.13.0", default-features = false, features = ["text", "image"] }
 pdf-writer = "=0.12.1"
@@ -121,6 +124,7 @@ boa_engine = { version = "=0.22.0", default-features = false, features = ["annex
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3"
+system-random = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
 
 [features]
 default = ["parse", "render", "structural", "xfa-js"]

@@ -22,7 +22,7 @@ pub mod pdf;
 pub mod prepare;
 
 pub use decode::{
-    ImageFormat, ImageInfo, MAX_PIXELS, decode_first_frame, decode_frames,
+    ImageFormat, ImageInfo, MAX_PIXELS, decode_first_frame, decode_frame_with_cap, decode_frames,
     decode_frames_each_with_cap, decode_frames_with_cap, image_info, image_info_with_cap,
     sniff_image,
 };

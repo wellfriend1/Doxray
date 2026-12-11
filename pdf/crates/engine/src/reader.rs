@@ -22,6 +22,8 @@ use crate::parser::{ParserResolver, PdfParser};
 use crate::parser_report::{ParserCategory, ParserDiagnostic, ParserSeverity, ParserSourceMetrics};
 use crate::pubsec::{parse_pubsec_encryption_info, recover_pubsec_file_key, PubSecKeyProvider};
 
+mod disk_xref;
+
 const MAX_FALLBACK_XREF_OBJECTS: usize = 200_000;
 const STREAMING_INITIAL_TAIL_READ: usize = 64 * 1024;
 const STREAMING_TAIL_READ_LIMIT: usize = 16 * 1024 * 1024;
@@ -52,6 +54,35 @@ pub enum XrefEntry {
     Free,
     Uncompressed { offset: usize },
     Compressed { stream_obj: u32, index: u32 },
+}
+
+enum CrossReference {
+    Memory(crate::fast_hash::ObjectMap<XrefEntry>),
+    Disk(disk_xref::Index),
+}
+
+impl CrossReference {
+    fn len(&self) -> usize {
+        match self {
+            Self::Memory(entries) => entries.len(),
+            Self::Disk(index) => index.count,
+        }
+    }
+
+    fn get(&self, id: (u32, u16)) -> Result<Option<XrefEntry>> {
+        match self {
+            Self::Memory(entries) => Ok(entries.get(&id).cloned()),
+            Self::Disk(index) => index.get(id),
+        }
+    }
+
+    #[cfg(test)]
+    fn insert(&mut self, id: (u32, u16), entry: XrefEntry) {
+        let Self::Memory(entries) = self else {
+            panic!("test fixture uses the in-memory reader")
+        };
+        entries.insert(id, entry);
+    }
 }
 
 /// Active decryption state for a Standard-Security-Handler encrypted PDF.
@@ -301,6 +332,7 @@ enum PdfSource {
 struct SeekableFileSource {
     path: PathBuf,
     file: File,
+    base: u64,
     len: usize,
     raw_cache: OnceLock<Vec<u8>>,
 }
@@ -328,12 +360,25 @@ impl PdfSource {
         let path = path.as_ref().to_path_buf();
         let file = File::open(&path)?;
         let len = file.metadata()?.len();
+        Self::from_file_range(file, path, 0, len)
+    }
+
+    fn from_file_range(file: File, path: PathBuf, base: u64, len: u64) -> Result<Self> {
+        let end = base
+            .checked_add(len)
+            .ok_or_else(|| WellfriendError::invalid_input("PDF file range overflows"))?;
+        if end > file.metadata()?.len() {
+            return Err(WellfriendError::invalid_input(
+                "PDF file range extends beyond the backing file",
+            ));
+        }
         let len = usize::try_from(len).map_err(|_| {
             WellfriendError::ResourceLimit("input file is too large for this platform".to_string())
         })?;
         Ok(Self::File(SeekableFileSource {
             path,
             file,
+            base,
             len,
             raw_cache: OnceLock::new(),
         }))
@@ -410,7 +455,7 @@ impl PdfSource {
 impl SeekableFileSource {
     fn read_at(&self, offset: usize, len: usize) -> Result<Vec<u8>> {
         let mut out = vec![0u8; len];
-        read_exact_at(&self.file, &mut out, offset as u64)?;
+        read_exact_at(&self.file, &mut out, self.base + offset as u64)?;
         Ok(out)
     }
 
@@ -544,9 +589,11 @@ impl Read for PdfRangeReader<'_> {
             .ok_or_else(|| std::io::Error::other("stream range exceeds input length"))?;
         match self.source {
             PdfSource::Memory(data) => buf[..len].copy_from_slice(&data[self.offset..end]),
-            PdfSource::File(source) => {
-                read_exact_at(&source.file, &mut buf[..len], self.offset as u64)?
-            }
+            PdfSource::File(source) => read_exact_at(
+                &source.file,
+                &mut buf[..len],
+                source.base + self.offset as u64,
+            )?,
         }
         self.offset = end;
         self.remaining -= len;
@@ -602,7 +649,7 @@ struct LargeStreamLayout {
 pub struct PdfReader {
     source: PdfSource,
     version: String,
-    xref: crate::fast_hash::ObjectMap<XrefEntry>,
+    xref: CrossReference,
     trailer: PdfDictionary,
     /// Cache of decoded object streams (`/Type /ObjStm`). Wrapped in an
     /// `RwLock` rather than a `RefCell` so the whole `PdfReader` — and therefore
@@ -634,6 +681,32 @@ pub struct PdfReader {
 impl PdfReader {
     pub fn from_path(path: impl AsRef<Path>) -> Result<Self> {
         Self::from_path_with_password(path, b"")
+    }
+
+    /// Open one immutable PDF stored inside a larger seekable file. All
+    /// parser offsets are relative to the supplied byte span.
+    pub fn from_file_range(
+        file: File,
+        label: impl AsRef<Path>,
+        start: u64,
+        length: u64,
+        password: &[u8],
+    ) -> Result<Self> {
+        let fallback = (length <= STREAMING_FULL_READ_FALLBACK_LIMIT)
+            .then(|| file.try_clone())
+            .transpose()?;
+        let source = PdfSource::from_file_range(file, label.as_ref().to_path_buf(), start, length)?;
+        match Self::from_seekable_source_with_password(source, password) {
+            Ok(reader) => Ok(reader),
+            Err(primary) => {
+                let Some(file) = fallback else {
+                    return Err(primary);
+                };
+                let mut data = vec![0; length as usize];
+                read_exact_at(&file, &mut data, start)?;
+                Self::from_bytes_with_password(data, password).map_err(|_| primary)
+            }
+        }
     }
 
     /// Open a PDF from a file path, supplying a user password for encrypted
@@ -694,6 +767,7 @@ impl PdfReader {
         })?;
 
         let source = PdfSource::Memory(data);
+        let xref = CrossReference::Memory(xref);
         let encryption = setup_encryption(&source, &xref, &trailer, password)?;
 
         Ok(Self {
@@ -804,6 +878,7 @@ impl PdfReader {
         })?;
 
         let source = PdfSource::Memory(data);
+        let xref = CrossReference::Memory(xref);
         let encryption = setup_encryption(&source, &xref, &trailer, password)?;
 
         Ok(Self {
@@ -913,6 +988,7 @@ impl PdfReader {
         })?;
 
         let source = PdfSource::Memory(data);
+        let xref = CrossReference::Memory(xref);
         let encryption = setup_encryption_pubsec(&source, &xref, &trailer, provider)?;
 
         Ok(Self {
@@ -942,12 +1018,35 @@ impl PdfReader {
         let mut repair_diagnostics = Vec::new();
         let prefix = source.read_prefix(1024)?;
         let version = parse_header_version_lenient(&prefix, &mut repair_diagnostics);
-        let mut xref = crate::fast_hash::ObjectMap::default();
         let mut trailer = None;
         let mut visited = HashSet::new();
         let startxref = find_startxref_from_source(&source)?;
-
-        read_xref_chain_from_source(&source, startxref, &mut xref, &mut trailer, &mut visited)?;
+        let xref = if source.len() as u64 > STREAMING_FULL_READ_FALLBACK_LIMIT {
+            let mut index = disk_xref::Builder::open()?;
+            read_xref_chain_from_source(
+                &source,
+                startxref,
+                &mut trailer,
+                &mut visited,
+                |section| index.append(section),
+            )?;
+            CrossReference::Disk(index.finish(startxref)?)
+        } else {
+            let mut xref = crate::fast_hash::ObjectMap::default();
+            read_xref_chain_from_source(
+                &source,
+                startxref,
+                &mut trailer,
+                &mut visited,
+                |section| {
+                    for ((number, generation), entry) in section {
+                        insert_xref_entry(&mut xref, number, generation, entry)?;
+                    }
+                    Ok(())
+                },
+            )?;
+            CrossReference::Memory(xref)
+        };
 
         let trailer = trailer.ok_or_else(|| {
             WellfriendError::MalformedPdf("PDF did not contain a trailer dictionary".to_string())
@@ -1090,6 +1189,7 @@ impl PdfReader {
         let len = source.len;
         let mut material = Vec::with_capacity(2 * EDGE + SAMPLES * SAMPLE + 256);
         material.extend_from_slice(source.path.to_string_lossy().as_bytes());
+        material.extend_from_slice(&source.base.to_le_bytes());
         material.extend_from_slice(&(len as u64).to_le_bytes());
         let modified = source
             .file
@@ -1239,14 +1339,22 @@ impl PdfReader {
     /// (PDF 1.5+). Content-preserving rewrites keep that packing so the output
     /// is not inflated by writing every small object out in full.
     pub fn uses_object_streams(&self) -> bool {
-        self.xref
-            .values()
-            .any(|entry| matches!(entry, XrefEntry::Compressed { .. }))
+        match &self.xref {
+            CrossReference::Memory(entries) => entries
+                .values()
+                .any(|entry| matches!(entry, XrefEntry::Compressed { .. })),
+            CrossReference::Disk(index) => index.compressed,
+        }
     }
 
     pub fn object_ids(&self) -> Vec<(u32, u16)> {
-        let mut ids: Vec<(u32, u16)> = self
-            .xref
+        let CrossReference::Memory(entries) = &self.xref else {
+            let CrossReference::Disk(index) = &self.xref else {
+                unreachable!()
+            };
+            return index.live_ids.to_vec();
+        };
+        let mut ids: Vec<(u32, u16)> = entries
             .iter()
             .filter(|(_, entry)| !matches!(entry, XrefEntry::Free))
             .map(|((number, generation), _)| (*number, *generation))
@@ -1270,13 +1378,12 @@ impl PdfReader {
                 "incremental definition comparison requires an unchanged plaintext prefix",
             ));
         }
-        for (id, entry) in &previous.xref {
+        for id in previous.object_ids() {
             crate::cancel::check_current_cancel("incremental source identity comparison")?;
-            if !matches!(entry, XrefEntry::Free)
-                && self
-                    .xref
-                    .get(id)
-                    .is_none_or(|entry| matches!(entry, XrefEntry::Free))
+            if self
+                .xref
+                .get(id)?
+                .is_none_or(|entry| matches!(entry, XrefEntry::Free))
             {
                 return Err(WellfriendError::invalid_input(
                     "incremental source definition was removed",
@@ -1284,19 +1391,17 @@ impl PdfReader {
             }
         }
         let mut changed = Vec::new();
-        for (id, entry) in &self.xref {
+        for id in self.object_ids() {
             crate::cancel::check_current_cancel("incremental output definition comparison")?;
-            if matches!(entry, XrefEntry::Free) {
-                continue;
-            }
-            let container_changed = match entry {
-                XrefEntry::Compressed { stream_obj, .. } => {
-                    self.xref.get(&(*stream_obj, 0)) != previous.xref.get(&(*stream_obj, 0))
+            let entry = self.xref.get(id)?;
+            let container_changed = match &entry {
+                Some(XrefEntry::Compressed { stream_obj, .. }) => {
+                    self.xref.get((*stream_obj, 0))? != previous.xref.get((*stream_obj, 0))?
                 }
                 _ => false,
             };
-            if previous.xref.get(id) != Some(entry) || container_changed {
-                changed.push(*id);
+            if previous.xref.get(id)? != entry || container_changed {
+                changed.push(id);
             }
         }
         changed.sort_unstable();
@@ -1326,8 +1431,7 @@ impl PdfReader {
         self.object_cache_misses.fetch_add(1, Ordering::Relaxed);
         let entry = self
             .xref
-            .get(&id)
-            .cloned()
+            .get(id)?
             .ok_or(WellfriendError::MissingObject { number, generation })?;
         // A stream whose /Length refers to the stream itself (directly or via
         // its object stream) would re-enter this fetch forever. Refuse the
@@ -1397,13 +1501,16 @@ impl PdfReader {
         number: u32,
         generation: u16,
     ) -> Option<std::ops::Range<usize>> {
-        let XrefEntry::Uncompressed { offset } = self.xref.get(&(number, generation))? else {
+        let XrefEntry::Uncompressed { offset } =
+            self.xref.get((number, generation)).ok().flatten()?
+        else {
             return None;
         };
         let end = self
-            .next_object_boundary(*offset)
+            .next_object_boundary(offset)
+            .ok()?
             .unwrap_or_else(|| self.source.len());
-        (*offset < end && end <= self.source.len()).then_some(*offset..end)
+        (offset < end && end <= self.source.len()).then_some(offset..end)
     }
 
     pub(crate) fn content_stream_range(
@@ -1415,9 +1522,7 @@ impl PdfReader {
             return Ok(None);
         }
 
-        let Some(XrefEntry::Uncompressed { offset }) =
-            self.xref.get(&(number, generation)).cloned()
-        else {
+        let Some(XrefEntry::Uncompressed { offset }) = self.xref.get((number, generation))? else {
             return Ok(None);
         };
         let header_bytes = self
@@ -1435,7 +1540,7 @@ impl PdfReader {
             WellfriendError::MalformedPdf("stream start offset overflows".to_string())
         })?;
         let window_end = self
-            .next_object_boundary(offset)
+            .next_object_boundary(offset)?
             .unwrap_or_else(|| self.source.len())
             .min(self.source.len());
         // Trust the declared /Length only when `endstream` follows it inside
@@ -1594,7 +1699,7 @@ impl PdfReader {
             return Ok(None);
         }
         let end = self
-            .next_object_boundary(offset)
+            .next_object_boundary(offset)?
             .unwrap_or_else(|| self.source.len())
             .min(self.source.len());
         if end <= offset || end - offset < min_object_bytes {
@@ -1695,19 +1800,37 @@ impl PdfReader {
         if self.encryption.is_some() {
             return Ok(None);
         }
-        let Some(XrefEntry::Uncompressed { offset }) = self.xref.get(&(number, generation)) else {
+        let Some(XrefEntry::Uncompressed { offset }) = self.xref.get((number, generation))? else {
             return Ok(None);
         };
         // Deferring a body costs one short header read now; anything this
         // large is worth not retaining until serialization.
         const MIN_DEFERRED_OBJECT_BYTES: usize = 16 * 1024;
-        let Some(layout) = self.large_stream_layout(*offset, MIN_DEFERRED_OBJECT_BYTES)? else {
+        let Some(layout) = self.large_stream_layout(offset, MIN_DEFERRED_OBJECT_BYTES)? else {
             return Ok(None);
         };
         if layout.number != number || layout.generation != generation {
             return Ok(None);
         }
         Ok(Some(layout.dict))
+    }
+
+    /// Resolve a stream's metadata without loading its body when its file
+    /// range can be verified. Use the normal parser for other objects and
+    /// for streams that need decryption or length recovery.
+    pub(crate) fn stream_dictionary(
+        &self,
+        number: u32,
+        generation: u16,
+    ) -> Result<Option<PdfDictionary>> {
+        if let Some(dict) = self.large_stream_dictionary(number, generation)? {
+            return Ok(Some(dict));
+        }
+        let object = self.get_object_shared(number, generation)?;
+        Ok(match object.as_ref() {
+            PdfObject::Stream { dict, .. } => Some(dict.clone()),
+            _ => None,
+        })
     }
 
     fn read_object_window(&self, offset: usize) -> Result<Vec<u8>> {
@@ -1718,7 +1841,7 @@ impl PdfReader {
             )));
         }
         let end = self
-            .next_object_boundary(offset)
+            .next_object_boundary(offset)?
             .unwrap_or_else(|| self.source.len());
         if end <= offset {
             return Err(WellfriendError::ParseError(format!(
@@ -1728,10 +1851,13 @@ impl PdfReader {
         self.source.read_at(offset, end - offset)
     }
 
-    fn next_object_boundary(&self, offset: usize) -> Option<usize> {
+    fn next_object_boundary(&self, offset: usize) -> Result<Option<usize>> {
+        let entries = match &self.xref {
+            CrossReference::Disk(index) => return index.boundary(offset),
+            CrossReference::Memory(entries) => entries,
+        };
         let boundaries = self.object_boundaries.get_or_init(|| {
-            let mut offsets: Vec<usize> = self
-                .xref
+            let mut offsets: Vec<usize> = entries
                 .values()
                 .filter_map(|entry| match entry {
                     XrefEntry::Uncompressed { offset } => Some(*offset),
@@ -1744,7 +1870,7 @@ impl PdfReader {
             offsets.into_boxed_slice()
         });
         let index = boundaries.partition_point(|candidate| *candidate <= offset);
-        boundaries.get(index).copied()
+        Ok(boundaries.get(index).copied())
     }
 
     /// Recursively decrypt the strings and stream bytes inside a freshly-parsed
@@ -1969,7 +2095,7 @@ impl PdfReader {
 
 fn setup_encryption(
     source: &PdfSource,
-    xref: &crate::fast_hash::ObjectMap<XrefEntry>,
+    xref: &CrossReference,
     trailer: &PdfDictionary,
     password: &[u8],
 ) -> Result<Option<EncryptionContext>> {
@@ -2042,7 +2168,7 @@ fn setup_encryption(
 
 fn setup_encryption_pubsec(
     source: &PdfSource,
-    xref: &crate::fast_hash::ObjectMap<XrefEntry>,
+    xref: &CrossReference,
     trailer: &PdfDictionary,
     provider: &PubSecKeyProvider,
 ) -> Result<Option<EncryptionContext>> {
@@ -2178,20 +2304,20 @@ fn extract_file_id(trailer: &PdfDictionary) -> Vec<u8> {
 
 fn resolve_encrypt_dict(
     source: &PdfSource,
-    xref: &crate::fast_hash::ObjectMap<XrefEntry>,
+    xref: &CrossReference,
     object: &PdfObject,
 ) -> Result<Option<PdfDictionary>> {
     match object {
         PdfObject::Dictionary(dict) => Ok(Some(dict.clone())),
         PdfObject::Reference { number, generation } => {
-            let Some(XrefEntry::Uncompressed { offset }) = xref.get(&(*number, *generation)) else {
+            let Some(XrefEntry::Uncompressed { offset }) = xref.get((*number, *generation))? else {
                 return Ok(None);
             };
             let bytes;
             let (data, parser_offset): (&[u8], usize) = if let Some(data) = source.as_bytes() {
-                (data, *offset)
+                (data, offset)
             } else {
-                bytes = read_object_window_from_source(source, xref, *offset, None)?;
+                bytes = read_object_window_from_source(source, xref, offset)?;
                 (&bytes, 0)
             };
             let mut parser = PdfParser::new(data, parser_offset)?;
@@ -2207,9 +2333,8 @@ fn resolve_encrypt_dict(
 
 fn read_object_window_from_source(
     source: &PdfSource,
-    xref: &crate::fast_hash::ObjectMap<XrefEntry>,
+    xref: &CrossReference,
     offset: usize,
-    startxref: Option<usize>,
 ) -> Result<Vec<u8>> {
     if offset > source.len() {
         return Err(WellfriendError::ParseError(format!(
@@ -2217,17 +2342,19 @@ fn read_object_window_from_source(
             source.len()
         )));
     }
-    let end = xref
-        .values()
-        .filter_map(|entry| match entry {
-            XrefEntry::Uncompressed { offset: candidate } if *candidate > offset => {
-                Some(*candidate)
-            }
-            _ => None,
-        })
-        .chain(startxref.filter(|candidate| *candidate > offset))
-        .min()
-        .unwrap_or_else(|| source.len());
+    let end = match xref {
+        CrossReference::Memory(entries) => entries
+            .values()
+            .filter_map(|entry| match entry {
+                XrefEntry::Uncompressed { offset: candidate } if *candidate > offset => {
+                    Some(*candidate)
+                }
+                _ => None,
+            })
+            .min(),
+        CrossReference::Disk(index) => index.boundary(offset)?,
+    }
+    .unwrap_or_else(|| source.len());
     if end <= offset {
         return Err(WellfriendError::ParseError(format!(
             "object offset {offset} has no readable range"
@@ -2369,9 +2496,9 @@ fn read_xref_chain(
 fn read_xref_chain_from_source(
     source: &PdfSource,
     startxref: usize,
-    xref: &mut crate::fast_hash::ObjectMap<XrefEntry>,
     trailer: &mut Option<PdfDictionary>,
     visited: &mut HashSet<usize>,
+    mut append: impl FnMut(crate::fast_hash::ObjectMap<XrefEntry>) -> Result<()>,
 ) -> Result<()> {
     let mut next = Some(startxref);
     let mut depth = 0usize;
@@ -2387,14 +2514,16 @@ fn read_xref_chain_from_source(
                 "cyclic xref chain at offset {offset}"
             )));
         }
-        let section = read_xref_section_from_source(source, offset, xref)?;
+        let (section, entries) = read_xref_section_from_source(source, offset)?;
+        append(entries)?;
         if trailer.is_none() {
             *trailer = Some(section.trailer.clone());
         }
 
         if let Some(xref_stm) = section.xref_stm {
             if xref_stm != offset && !visited.contains(&xref_stm) {
-                let _ = read_xref_section_from_source(source, xref_stm, xref)?;
+                let (_, entries) = read_xref_section_from_source(source, xref_stm)?;
+                append(entries)?;
             }
         }
 
@@ -2772,8 +2901,7 @@ fn read_xref_section(
 fn read_xref_section_from_source(
     source: &PdfSource,
     offset: usize,
-    xref: &mut crate::fast_hash::ObjectMap<XrefEntry>,
-) -> Result<XrefSection> {
+) -> Result<(XrefSection, crate::fast_hash::ObjectMap<XrefEntry>)> {
     let base = offset.saturating_sub(64);
     let available = source.len().saturating_sub(base);
     let limit = available.min(STREAMING_XREF_READ_LIMIT);
@@ -2783,12 +2911,7 @@ fn read_xref_section_from_source(
         let data = source.read_at(base, read_len)?;
         let mut section_xref = crate::fast_hash::ObjectMap::default();
         match read_xref_section(&data, offset - base, &mut section_xref) {
-            Ok(section) => {
-                for ((object_number, generation), entry) in section_xref {
-                    insert_xref_entry(xref, object_number, generation, entry)?;
-                }
-                return Ok(section);
-            }
+            Ok(section) => return Ok((section, section_xref)),
             Err(error) => {
                 if read_len >= limit {
                     return Err(error);
@@ -2848,7 +2971,8 @@ fn read_classic_xref(
 
         let start = read_u64_token(data, &mut pos)?;
         let count = read_u64_token(data, &mut pos)?;
-        let limit = MAX_DOCUMENT_OBJECTS + usize::from(start == 0 || xref.contains_key(&(0, u16::MAX)));
+        let limit =
+            MAX_DOCUMENT_OBJECTS + usize::from(start == 0 || xref.contains_key(&(0, u16::MAX)));
         if count > limit.saturating_sub(xref.len()) as u64 {
             return Err(WellfriendError::ResourceLimit(format!(
                 "xref subsection declares {count} entries beyond the remaining limit"
@@ -2976,7 +3100,8 @@ pub(crate) fn parse_xref_stream_entries(
             WellfriendError::ResourceLimit("xref stream entry count overflows".to_string())
         })
     })?;
-    let limit = MAX_DOCUMENT_OBJECTS + usize::from(ranges.iter().any(|&(start, count)| start == 0 && count > 0));
+    let limit = MAX_DOCUMENT_OBJECTS
+        + usize::from(ranges.iter().any(|&(start, count)| start == 0 && count > 0));
     if total_entries > limit {
         return Err(WellfriendError::ResourceLimit(format!(
             "xref stream declares {total_entries} entries, exceeding limit {limit}"
@@ -3535,6 +3660,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn packed_pdf_reader_binds_offsets_and_hash_to_the_selected_member() {
+        let pdf = tiny_pdf();
+        let prefix = b"previous packed object\n";
+        let mut packed = prefix.to_vec();
+        packed.extend_from_slice(&pdf);
+        packed.extend_from_slice(b"startxref\n0\n%%EOF\n");
+        let temporary = tempfile::NamedTempFile::new().unwrap();
+        fs::write(temporary.path(), packed).unwrap();
+        let member = PdfReader::from_file_range(
+            temporary.reopen().unwrap(),
+            temporary.path(),
+            prefix.len() as u64,
+            pdf.len() as u64,
+            b"",
+        )
+        .unwrap();
+        let standalone = PdfReader::from_bytes(pdf.clone()).unwrap();
+        assert_eq!(member.startxref_offset(), standalone.startxref_offset());
+        assert_eq!(member.root_reference(), standalone.root_reference());
+        assert_eq!(member.file_bytes(), pdf.as_slice());
+        assert!(PdfReader::from_file_range(
+            temporary.reopen().unwrap(),
+            temporary.path(),
+            1,
+            u64::MAX,
+            b""
+        )
+        .is_err());
+    }
+
+    #[test]
     fn xxh64_matches_reference_vectors() {
         assert_eq!(xxh64(b"", 0), 0xEF46_DB37_51D8_E999);
         assert_eq!(xxh64(b"abc", 0), 0x44BC_2CF5_AD77_0999);
@@ -3900,11 +4056,15 @@ trailer
         let mut xref = crate::fast_hash::ObjectMap::default();
         let within = b"xref\n0 1000001\ntrailer\n";
         // The subsection's size is checked before its entries are read.
-        let error = read_classic_xref(within, 0, &mut xref).unwrap_err().to_string();
+        let error = read_classic_xref(within, 0, &mut xref)
+            .unwrap_err()
+            .to_string();
         assert!(!error.contains("beyond the remaining limit"), "{error}");
         let mut xref = crate::fast_hash::ObjectMap::default();
         let beyond = b"xref\n0 1000002\ntrailer\n";
-        let error = read_classic_xref(beyond, 0, &mut xref).unwrap_err().to_string();
+        let error = read_classic_xref(beyond, 0, &mut xref)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("beyond the remaining limit"), "{error}");
     }
 

@@ -28,6 +28,16 @@ pub fn resize_long_edge(img: &RgbImage, long_edge: u32) -> RgbImage {
     if long <= long_edge || long_edge == 0 {
         return img.clone();
     }
+    rescale_long_edge(img, long_edge)
+}
+
+/// Rescale positioned OCR input; callers bound the requested dimensions.
+pub fn rescale_long_edge(img: &RgbImage, long_edge: u32) -> RgbImage {
+    let (w, h) = img.dimensions();
+    let long = w.max(h);
+    if long == 0 || long_edge == 0 || long == long_edge {
+        return img.clone();
+    }
     let scale = long_edge as f64 / long as f64;
     let nw = ((w as f64 * scale).round() as u32).max(1);
     let nh = ((h as f64 * scale).round() as u32).max(1);

@@ -1,0 +1,4 @@
+po_id,buyer,supplier,po_ref,active,line_id,sku,uom,currency,quantity,unit_price
+P01A,B01,S01,P01,true,L01,SKU1,EA,USD,2,50.00
+P02A,B01,S01,P02,true,L01,SKU2,EA,USD,1,20.00
+P02B,B01,S01,P02,true,L01,SKU2,EA,USD,1,20.00

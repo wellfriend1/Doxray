@@ -609,7 +609,7 @@ async fn batch_submit_poll_and_results_out_of_order() {
         ),
         (
             "job1:3:transcribe:0".to_string(),
-            ModelRequest::new(Role::Transcribe, "Transcribe.", "transcribe-v1")
+            ModelRequest::new(Role::Transcribe, "Transcribe.", TRANSCRIBE_PROMPT_VERSION)
                 .text("x")
                 .with_schema("invoice", invoice_schema()),
         ),
@@ -689,7 +689,8 @@ async fn batch_results_url_off_the_allowlist_is_refused() {
 #[tokio::test]
 async fn oversized_images_and_prompt_version_mismatch_never_leave() {
     let s = setup().await;
-    let big = ModelRequest::new(Role::Transcribe, "s", "transcribe-v1").image(jpeg(2000, 1000));
+    let big =
+        ModelRequest::new(Role::Transcribe, "s", TRANSCRIBE_PROMPT_VERSION).image(jpeg(2000, 1000));
     assert_eq!(
         s.engine
             .run_role(big, &CallContext::default(), 0)

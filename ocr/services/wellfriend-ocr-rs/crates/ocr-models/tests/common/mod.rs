@@ -12,6 +12,8 @@ use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::Response;
 use ocr_models::{ImageMediaType, ImagePart, ModelRequest, RecordingSleeper, Role};
 
+pub const TRANSCRIBE_PROMPT_VERSION: &str = "transcribe-v2";
+
 #[derive(Clone, Debug)]
 pub struct Recorded {
     pub method: String,
@@ -177,7 +179,7 @@ pub fn transcribe_request() -> ModelRequest {
     ModelRequest::new(
         Role::Transcribe,
         "Transcribe the page exactly.",
-        "transcribe-v1",
+        TRANSCRIBE_PROMPT_VERSION,
     )
     .image(jpeg(1200, 1568))
     .text("Page 1 of 1.")

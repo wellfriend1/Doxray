@@ -8,6 +8,8 @@ pub mod gemini;
 pub mod http_template;
 pub mod mock;
 pub mod openai_compatible;
+pub mod openai_responses;
+pub mod openrouter_decisions;
 pub mod sigv4;
 
 pub use anthropic::{AnthropicConfig, AnthropicModel};

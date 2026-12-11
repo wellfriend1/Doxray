@@ -310,7 +310,15 @@ impl Walk<'_> {
             return Ok(program.clone());
         }
         self.cancel.check("text Form loading")?;
-        let stream = self.reader.get_object(id.0, id.1)?;
+        if self
+            .reader
+            .large_stream_dictionary(id.0, id.1)?
+            .is_some_and(|dict| dict.get_name("Subtype") == Some("Image"))
+        {
+            self.programs.insert(id, None);
+            return Ok(None);
+        }
+        let stream = self.reader.get_object_shared(id.0, id.1)?;
         let (dict, _) = stream
             .as_stream()
             .ok_or_else(|| malformed("XObject is not a stream"))?;

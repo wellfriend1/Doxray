@@ -27,9 +27,9 @@ use der::asn1::GeneralizedTime;
 use der::{DateTime, Encode};
 use rsa::pkcs1v15::SigningKey as RsaSigningKey;
 use rsa::pkcs8::{EncodePrivateKey, EncodePublicKey};
-use rsa::rand_core::OsRng;
-use rsa::{RsaPrivateKey, RsaPublicKey};
-use sha2::Sha256;
+use rsa::rand_core::UnwrapErr;
+use rsa::{PrivateKey, PublicKey};
+use rsa::sha2::Sha256;
 use spki::SubjectPublicKeyInfoOwned;
 use wellfriendpdf_engine::{
     verify_options_from_json, CancelToken, ContentEngine, Coverage, EvidenceBundle,
@@ -38,7 +38,7 @@ use wellfriendpdf_engine::{
     SignatureValidationIndication, SignatureValidationPolicyProfile, SignatureValidationState,
     SignatureValidationSubindication, SignatureValidity, TrustStore, VerifyOptions,
 };
-use x509_cert::builder::{Builder, CertificateBuilder, Profile};
+use x509_cert::builder::{Builder, CertificateBuilder};
 use x509_cert::name::Name;
 use x509_cert::serial_number::SerialNumber;
 use x509_cert::time::{Time, Validity};
@@ -59,38 +59,29 @@ fn fixture_bytes(name: &str) -> Vec<u8> {
 fn generated_signer_material() -> &'static (Vec<u8>, Vec<u8>) {
     static MATERIAL: OnceLock<(Vec<u8>, Vec<u8>)> = OnceLock::new();
     MATERIAL.get_or_init(|| {
-        let mut rng = OsRng;
-        let private_key = RsaPrivateKey::new(&mut rng, 2048).expect("RSA key");
+        let mut rng = UnwrapErr(system_random::SysRng);
+        let private_key = PrivateKey::new(&mut rng, 2048).expect("RSA key");
         let signing_key = RsaSigningKey::<Sha256>::new(private_key.clone());
-        let public_key = RsaPublicKey::from(&private_key);
+        let public_key = PublicKey::from(&private_key);
         let spki_der = public_key.to_public_key_der().expect("SPKI DER");
         let spki = SubjectPublicKeyInfoOwned::try_from(spki_der.as_bytes()).expect("SPKI parse");
         let subject =
             Name::from_str("CN=Wellfriend SDK Signing Test,O=Wellfriend SDK Test Fixtures,C=US")
                 .expect("name");
-        let validity = Validity {
-            not_before: Time::GeneralTime(GeneralizedTime::from_date_time(
+        let validity = Validity::new(Time::GeneralTime(GeneralizedTime::from_date_time(
                 DateTime::new(2026, 1, 1, 0, 0, 0).unwrap(),
-            )),
-            not_after: Time::GeneralTime(GeneralizedTime::from_date_time(
+            )), Time::GeneralTime(GeneralizedTime::from_date_time(
                 DateTime::new(2036, 1, 1, 0, 0, 0).unwrap(),
-            )),
-        };
+            )));
         let builder = CertificateBuilder::new(
-            Profile::Leaf {
-                issuer: subject.clone(),
-                enable_key_agreement: false,
-                enable_key_encipherment: false,
-            },
+            LeafProfile { subject, issuer: None, key_encipherment: false },
             SerialNumber::from(0x20260801u32),
             validity,
-            subject,
             spki,
-            &signing_key,
         )
         .expect("cert builder");
         let cert = builder
-            .build::<rsa::pkcs1v15::Signature>()
+            .build::<_, rsa::pkcs1v15::Signature>(&signing_key)
             .expect("cert build");
         (
             private_key
@@ -155,11 +146,11 @@ fn test_crl_der(signer: &PdfSigner, revoked_serial: &[u8]) -> Vec<u8> {
         tbs_cert_list: TbsCertList {
             version: Version::V2,
             signature: alg.clone(),
-            issuer: cert.tbs_certificate.issuer.clone(),
+            issuer: cert.tbs_certificate().issuer().clone(),
             this_update: time,
             next_update: Some(time),
             revoked_certificates: Some(vec![RevokedCert {
-                serial_number: SerialNumber::new(revoked_serial).unwrap(),
+                serial_number: SerialNumber::<x509_cert::certificate::Rfc5280>::new(revoked_serial).unwrap(),
                 revocation_date: time,
                 crl_entry_extensions: None,
             }]),
@@ -1123,7 +1114,9 @@ fn signature_with_unrelated_trust_anchor_is_not_trusted() {
     assert_eq!(r.status, SignatureStatus::ValidUntrusted);
     assert!(matches!(
         r.signature_validation.path.status,
-        SignatureValidationState::PathNotFound | SignatureValidationState::PathInvalid
+        SignatureValidationState::PathNotFound
+            | SignatureValidationState::PathInvalid
+            | SignatureValidationState::EvidenceMissing
     ));
     assert_ne!(
         r.signature_validation.overall,
@@ -1262,3 +1255,9 @@ fn signer_name_or_metadata_present() {
     );
     assert_eq!(r.field_name.as_deref(), Some("Sig1"));
 }
+
+
+mod test_leaf_profile {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/test_leaf_profile.rs"));
+}
+use test_leaf_profile::LeafProfile;

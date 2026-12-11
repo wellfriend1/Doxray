@@ -452,7 +452,7 @@ impl OrderNode {
     /// Pre-assign this node's column band (or `None` for a full-width spanning
     /// node). Used when an upstream segmenter already knows the columns, so the
     /// ordering trusts that rather than re-deriving bands from block geometry.
-    fn pre_columned(
+    pub fn pre_columned(
         bbox: BBox,
         kind: RegionKind,
         original_index: usize,

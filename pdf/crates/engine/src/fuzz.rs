@@ -523,51 +523,42 @@ fn incremental_signing_standards_fuzz_signer() -> &'static PdfSigner {
         use der::asn1::GeneralizedTime;
         use der::Encode;
         use rsa::pkcs8::{EncodePrivateKey, EncodePublicKey};
-        use rsa::rand_core::OsRng;
-        use rsa::{RsaPrivateKey, RsaPublicKey};
-        use sha2::Sha256;
+        use rsa::rand_core::UnwrapErr;
+        use rsa::{PrivateKey, PublicKey};
+        use rsa::sha2::Sha256;
         use spki::SubjectPublicKeyInfoOwned;
         use std::str::FromStr;
-        use x509_cert::builder::{Builder, CertificateBuilder, Profile};
+        use x509_cert::builder::{Builder, CertificateBuilder};
         use x509_cert::name::Name;
         use x509_cert::serial_number::SerialNumber;
         use x509_cert::time::{Time, Validity};
 
-        let mut rng = OsRng;
-        let private_key = RsaPrivateKey::new(&mut rng, 2048).expect("fuzz RSA key");
+        let mut rng = UnwrapErr(system_random::SysRng);
+        let private_key = PrivateKey::new(&mut rng, 2048).expect("fuzz RSA key");
         let signing_key = rsa::pkcs1v15::SigningKey::<Sha256>::new(private_key.clone());
-        let public_key = RsaPublicKey::from(&private_key);
+        let public_key = PublicKey::from(&private_key);
         let spki_der = public_key.to_public_key_der().expect("fuzz SPKI DER");
         let spki =
             SubjectPublicKeyInfoOwned::try_from(spki_der.as_bytes()).expect("fuzz SPKI parse");
         let subject =
             Name::from_str("CN=Wellfriend IncrementalSigningStandards Fuzz,O=Wellfriend,C=US")
                 .expect("fuzz subject");
-        let validity = Validity {
-            not_before: Time::from(
+        let validity = Validity::new(Time::from(
                 GeneralizedTime::from_unix_duration(std::time::Duration::from_secs(1_704_067_200))
                     .expect("fuzz notBefore"),
-            ),
-            not_after: Time::from(
+            ), Time::from(
                 GeneralizedTime::from_unix_duration(std::time::Duration::from_secs(1_893_456_000))
                     .expect("fuzz notAfter"),
-            ),
-        };
+            ));
         let builder = CertificateBuilder::new(
-            Profile::Leaf {
-                issuer: subject.clone(),
-                enable_key_agreement: false,
-                enable_key_encipherment: false,
-            },
+            LeafProfile { subject, issuer: None, key_encipherment: false },
             SerialNumber::from(26u32),
             validity,
-            subject,
             spki,
-            &signing_key,
         )
         .expect("fuzz certificate builder");
         let cert = builder
-            .build::<rsa::pkcs1v15::Signature>()
+            .build::<_, rsa::pkcs1v15::Signature>(&signing_key)
             .expect("fuzz certificate");
         let key_der = private_key.to_pkcs8_der().expect("fuzz key DER");
         let cert_der = cert.to_der().expect("fuzz certificate DER");
@@ -1443,3 +1434,9 @@ fn postscript_function(payload: &[u8]) -> PdfObject {
         raw: payload.to_vec(),
     }
 }
+
+
+mod test_leaf_profile {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/test_leaf_profile.rs"));
+}
+use test_leaf_profile::LeafProfile;

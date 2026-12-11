@@ -371,15 +371,23 @@ fn styles_xml(formats: &[String]) -> String {
 
 /// Renders the workbook (an empty `Tables` sheet when there is nothing to tabulate).
 pub fn render_xlsx(doc: &OcrDocument, opts: &RenderOptions) -> Vec<u8> {
-    let mut sheets = sheets(doc, opts);
-    if sheets.is_empty() {
-        sheets.push(Sheet {
+    render_sheets(&sheets(doc, opts))
+}
+
+/// Render caller-shaped sheets using the same escaping and workbook writer.
+pub fn render_sheets(sheets: &[Sheet]) -> Vec<u8> {
+    let empty;
+    let sheets = if sheets.is_empty() {
+        empty = [Sheet {
             name: "Tables".into(),
             rows: vec![],
             merges: vec![],
             header_rows: 0,
-        });
-    }
+        }];
+        &empty[..]
+    } else {
+        sheets
+    };
     let sheets: Vec<Cow<'_, Sheet>> = sheets
         .iter()
         .map(|sheet| fit_sheet(sheet, MAX_ROWS, MAX_COLS))

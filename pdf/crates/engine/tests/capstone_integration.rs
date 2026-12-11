@@ -5,9 +5,9 @@ use der::asn1::GeneralizedTime;
 use der::{DateTime, Encode};
 use rsa::pkcs1v15::SigningKey as RsaSigningKey;
 use rsa::pkcs8::{EncodePrivateKey, EncodePublicKey};
-use rsa::rand_core::OsRng;
-use rsa::{RsaPrivateKey, RsaPublicKey};
-use sha2::Sha256;
+use rsa::rand_core::UnwrapErr;
+use rsa::{PrivateKey, PublicKey};
+use rsa::sha2::Sha256;
 use spki::SubjectPublicKeyInfoOwned;
 use wellfriendpdf_engine::crypto::{secret_bytes, EncryptAlgorithm, EncryptParams};
 use wellfriendpdf_engine::structural::{encrypt, linearize};
@@ -16,7 +16,7 @@ use wellfriendpdf_engine::{
     EditMode, ExtractOptions, ImageRect, PdfAProfile, PdfBuilder, PdfDocument, PdfEditor,
     PdfSigner, RedactionOptions, SignatureOptions, SignatureValidity, StandardFont, TextStyle,
 };
-use x509_cert::builder::{Builder, CertificateBuilder, Profile};
+use x509_cert::builder::{Builder, CertificateBuilder};
 use x509_cert::name::Name;
 use x509_cert::serial_number::SerialNumber;
 use x509_cert::time::{Time, Validity};
@@ -24,37 +24,28 @@ use x509_cert::time::{Time, Validity};
 fn test_signer() -> PdfSigner {
     static MATERIAL: OnceLock<(Vec<u8>, Vec<u8>)> = OnceLock::new();
     let (key_der, cert_der) = MATERIAL.get_or_init(|| {
-        let mut rng = OsRng;
-        let private_key = RsaPrivateKey::new(&mut rng, 2048).expect("RSA key");
+        let mut rng = UnwrapErr(system_random::SysRng);
+        let private_key = PrivateKey::new(&mut rng, 2048).expect("RSA key");
         let signing_key = RsaSigningKey::<Sha256>::new(private_key.clone());
-        let public_key = RsaPublicKey::from(&private_key);
+        let public_key = PublicKey::from(&private_key);
         let spki_der = public_key.to_public_key_der().expect("SPKI DER");
         let spki = SubjectPublicKeyInfoOwned::try_from(spki_der.as_bytes()).expect("SPKI parse");
         let subject =
             Name::from_str("CN=Wellfriend Capstone Test Signer,O=Wellfriend,C=US").expect("name");
-        let validity = Validity {
-            not_before: Time::GeneralTime(GeneralizedTime::from_date_time(
+        let validity = Validity::new(Time::GeneralTime(GeneralizedTime::from_date_time(
                 DateTime::new(2026, 1, 1, 0, 0, 0).unwrap(),
-            )),
-            not_after: Time::GeneralTime(GeneralizedTime::from_date_time(
+            )), Time::GeneralTime(GeneralizedTime::from_date_time(
                 DateTime::new(2036, 1, 1, 0, 0, 0).unwrap(),
-            )),
-        };
+            )));
         let builder = CertificateBuilder::new(
-            Profile::Leaf {
-                issuer: subject.clone(),
-                enable_key_agreement: false,
-                enable_key_encipherment: false,
-            },
+            LeafProfile { subject, issuer: None, key_encipherment: false },
             SerialNumber::from(0x2402u32),
             validity,
-            subject,
             spki,
-            &signing_key,
         )
         .expect("cert builder");
         let cert = builder
-            .build::<rsa::pkcs1v15::Signature>()
+            .build::<_, rsa::pkcs1v15::Signature>(&signing_key)
             .expect("cert build");
         (
             private_key
@@ -264,3 +255,9 @@ fn acroform_pdf() -> Vec<u8> {
     b.add("<< /Type /Annot /Subtype /Widget /FT /Ch /T (plan) /Rect [80 60 160 80] /Opt [(Silver) (Gold)] /V (Silver) /DA (/Helv 10 Tf 0 g) >>");
     b.build()
 }
+
+
+mod test_leaf_profile {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/test_leaf_profile.rs"));
+}
+use test_leaf_profile::LeafProfile;

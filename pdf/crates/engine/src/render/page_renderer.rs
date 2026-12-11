@@ -8519,6 +8519,34 @@ static SKIPPED_RENDER_OBJECTS: std::sync::atomic::AtomicU64 = std::sync::atomic:
 
 thread_local! {
     static TEXT_PAINT_SUPPRESSION_DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    static THREAD_SKIPPED_RENDER_OBJECTS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static CAPTURED_OMISSION: std::cell::RefCell<Option<Option<String>>> = const {
+        std::cell::RefCell::new(None)
+    };
+}
+
+/// Capture one bounded diagnostic from the synchronous render on this thread.
+pub(crate) struct RenderOmissionCapture(Option<Option<String>>);
+
+impl RenderOmissionCapture {
+    pub(crate) fn enter() -> Self {
+        Self(CAPTURED_OMISSION.replace(Some(None)))
+    }
+
+    pub(crate) fn reason(&self) -> Option<String> {
+        CAPTURED_OMISSION.with(|capture| capture.borrow().as_ref().and_then(|reason| reason.clone()))
+    }
+}
+
+impl Drop for RenderOmissionCapture {
+    fn drop(&mut self) {
+        let previous = self.0.take();
+        CAPTURED_OMISSION.with(|capture| {
+            let mut capture = capture.borrow_mut();
+            let current = capture.take().flatten();
+            *capture = previous.map(|reason| reason.or(current));
+        });
+    }
 }
 
 /// While alive, page renders on this thread lay text out (text matrices,
@@ -8549,6 +8577,10 @@ fn text_paint_suppressed() -> bool {
 /// because they could not be drawn (the page was still produced).
 pub fn skipped_render_object_count() -> u64 {
     SKIPPED_RENDER_OBJECTS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn thread_skipped_render_object_count() -> u64 {
+    THREAD_SKIPPED_RENDER_OBJECTS.with(std::cell::Cell::get)
 }
 
 fn exactness_policy_for_render_mode(render_mode: RenderMode) -> ExactnessPolicy {
@@ -9232,6 +9264,18 @@ impl<'a> RenderState<'a> {
         if self.exactness_policy == ExactnessPolicy::Compatibility {
             let reason = reason.into();
             SKIPPED_RENDER_OBJECTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            THREAD_SKIPPED_RENDER_OBJECTS.with(|count| count.set(count.get().wrapping_add(1)));
+            CAPTURED_OMISSION.with(|capture| {
+                if let Some(slot) = capture.borrow_mut().as_mut() {
+                    slot.get_or_insert_with(|| {
+                        reason
+                            .chars()
+                            .take(320)
+                            .map(|c| if c.is_control() { ' ' } else { c })
+                            .collect()
+                    });
+                }
+            });
             if std::env::var_os("WF_DEBUG_SKIP").is_some() {
                 eprintln!("render: skipped object: {reason}");
             }
@@ -15980,8 +16024,14 @@ impl<'a> RenderState<'a> {
         let dict = match metadata.stream_dict {
             Some(dict) => dict,
             None => {
-                let obj = match reader.get_object_shared(obj_num, gen_num) {
-                    Ok(obj) => obj,
+                owned_dict = match reader.stream_dictionary(obj_num, gen_num) {
+                    Ok(Some(dict)) => dict,
+                    Ok(None) => {
+                        self.record_fatal_render_error(format!(
+                            "XObject resource /{name} did not resolve to a stream"
+                        ));
+                        return;
+                    }
                     Err(err) => {
                         self.record_fatal_render_error(format!(
                             "XObject resource /{name} failed to resolve: {err}"
@@ -15989,13 +16039,6 @@ impl<'a> RenderState<'a> {
                         return;
                     }
                 };
-                let PdfObject::Stream { dict, .. } = obj.as_ref() else {
-                    self.record_fatal_render_error(format!(
-                        "XObject resource /{name} did not resolve to a stream"
-                    ));
-                    return;
-                };
-                owned_dict = dict.clone();
                 &owned_dict
             }
         };
@@ -16624,8 +16667,8 @@ impl<'a> RenderState<'a> {
 
     fn image_source_color_space(&self, image: &ImageReference) -> Result<Option<PdfObject>> {
         let reader = self.engine.document().reader();
-        let object = reader.get_object_shared(image.object_number, image.generation_number)?;
-        let PdfObject::Stream { dict, .. } = object.as_ref() else {
+        let Some(dict) = reader.stream_dictionary(image.object_number, image.generation_number)?
+        else {
             return Err(WellfriendError::MalformedPdf(
                 "image source is not a stream".into(),
             ));

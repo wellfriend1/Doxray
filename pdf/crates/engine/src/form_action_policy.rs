@@ -2266,8 +2266,14 @@ fn inspect_docx(
         )));
     }
     let names = (0..zip.len())
-        .filter_map(|index| zip.by_index(index).ok().map(|file| file.name().to_string()))
-        .collect::<Vec<_>>();
+        .map(|index| {
+            let file = zip.by_index(index)?;
+            Ok(file.name()?.into_owned())
+        })
+        .collect::<zip::result::ZipResult<Vec<_>>>()
+        .map_err(|error| {
+            WellfriendError::MalformedPdf(format!("DOCX ZIP readback failed: {error}"))
+        })?;
     let mut xml = String::new();
     zip.by_name("word/document.xml")
         .map_err(|error| {

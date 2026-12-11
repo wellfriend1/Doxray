@@ -405,6 +405,40 @@ pub fn decode_frames_each_with_cap(
     mut each: impl FnMut(OcrResult<RgbImage>) -> OcrResult<()>,
 ) -> OcrResult<()> {
     let info = image_info_with_cap(bytes, max_pixels)?;
+    decode_inventory(bytes, max_pixels, info, &mut each)
+}
+
+/// Read one 1-based physical frame after validating the entire header inventory.
+/// For multipage TIFFs, preceding directories are read without decoding pixels.
+pub fn decode_frame_with_cap(bytes: &[u8], page: u32, max_pixels: u64) -> OcrResult<RgbImage> {
+    let info = image_info_with_cap(bytes, max_pixels)?;
+    if !(1..=info.frames).contains(&page) {
+        return Err(corrupt("requested frame is outside the image inventory"));
+    }
+    if info.format == ImageFormat::Tiff && info.frames > 1 {
+        let mut decoder = tiff::decoder::Decoder::new(Cursor::new(bytes))
+            .map_err(|error| corrupt(format!("tiff: {error}")))?;
+        for _ in 1..page {
+            decoder
+                .next_image()
+                .map_err(|error| corrupt(format!("tiff: {error}")))?;
+        }
+        return tiff_frame_to_rgb(&mut decoder);
+    }
+    let mut frame = None;
+    decode_inventory(bytes, max_pixels, info, &mut |decoded| {
+        frame = Some(decoded?);
+        Ok(())
+    })?;
+    frame.ok_or_else(|| corrupt("requested frame was not decoded"))
+}
+
+fn decode_inventory(
+    bytes: &[u8],
+    max_pixels: u64,
+    info: ImageInfo,
+    each: &mut dyn FnMut(OcrResult<RgbImage>) -> OcrResult<()>,
+) -> OcrResult<()> {
     let canonical = match info.format {
         ImageFormat::Jpeg | ImageFormat::Avif => true,
         ImageFormat::Png | ImageFormat::WebP => !is_animated(bytes, info.format),
@@ -424,7 +458,7 @@ pub fn decode_frames_each_with_cap(
         }
     }
     match info.format {
-        ImageFormat::Tiff => decode_tiff_frames(bytes, info.frames, &mut each),
+        ImageFormat::Tiff => decode_tiff_frames(bytes, info.frames, each),
         _ => each(Ok(decode_with_image(bytes, info.format)?)),
     }
 }

@@ -1342,7 +1342,7 @@ fn build_zip_contains_valid_image_files() {
 
     for i in 0..archive.len() {
         let mut file = archive.by_index(i).unwrap();
-        let name = file.name().to_string();
+        let name = file.name().unwrap().into_owned();
         assert!(name.starts_with("page-"));
         assert!(name.ends_with(".png") || name.ends_with(".jpg"));
 

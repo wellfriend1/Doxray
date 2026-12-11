@@ -324,8 +324,13 @@ fn zip_entries(bytes: &[u8]) -> Vec<(String, zip::CompressionMethod, Vec<u8>, us
         let mut entry = archive.by_index(index).unwrap();
         let mut data = Vec::new();
         entry.read_to_end(&mut data).unwrap();
-        let extra = entry.extra_data().map_or(0, <[u8]>::len);
-        out.push((entry.name().to_string(), entry.compression(), data, extra));
+        let extra = entry.extra_data().map_or(0, |extra| extra.len());
+        out.push((
+            entry.name().unwrap().into_owned(),
+            entry.compression(),
+            data,
+            extra,
+        ));
     }
     out
 }
@@ -541,7 +546,7 @@ fn epub_embeds_images_and_honours_include_images() {
     let mut archive = zip::ZipArchive::new(Cursor::new(&epub)).unwrap();
     // Opaque images are packaged as JPEG, alpha and bilevel ones as PNG.
     let image_name = (0..archive.len())
-        .map(|i| archive.by_index(i).unwrap().name().to_string())
+        .map(|i| archive.by_index(i).unwrap().name().unwrap().into_owned())
         .find(|name| name.starts_with("OEBPS/images/"))
         .expect("image in package");
     let mut image = Vec::new();

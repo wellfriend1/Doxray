@@ -823,8 +823,14 @@ impl ImageLocator {
                     continue;
                 }
 
-                let obj = match reader.get_object(obj_num, gen_num) {
-                    Ok(obj) => obj,
+                let mut dict = match reader.stream_dictionary(obj_num, gen_num) {
+                    Ok(Some(dict)) => dict,
+                    Ok(None) => {
+                        if images_pass {
+                            log::debug!("XObject '{}' is not a stream, skipping", name);
+                        }
+                        continue;
+                    }
                     Err(err) => {
                         if images_pass {
                             log::warn!(
@@ -838,15 +844,6 @@ impl ImageLocator {
                     }
                 };
 
-                let mut dict = match &obj {
-                    PdfObject::Stream { dict, .. } => dict.clone(),
-                    _ => {
-                        if images_pass {
-                            log::debug!("XObject '{}' is not a stream, skipping", name);
-                        }
-                        continue;
-                    }
-                };
                 if (dict.get_name("Subtype") == Some("Image")) != images_pass {
                     continue;
                 }

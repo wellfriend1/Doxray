@@ -119,11 +119,6 @@ impl HttpTemplateModel {
     pub fn new(desc: ModelDescriptor, config: HttpTemplateConfig) -> Result<Self, ModelError> {
         let key = match &config.auth {
             Some(auth) => {
-                if !valid_header_name(&auth.header) {
-                    return Err(ModelError::config(
-                        "http_template: invalid auth header name",
-                    ));
-                }
                 let format = KeyFormat {
                     prefix: auth.key_prefix.clone(),
                     ..KeyFormat::opaque()
@@ -142,6 +137,22 @@ impl HttpTemplateModel {
         config: HttpTemplateConfig,
         key: Option<Secret>,
     ) -> Result<Self, ModelError> {
+        let mut http =
+            HttpClientConfig::new(Vec::<String>::new()).allow_base_url(&config.endpoint)?;
+        http.total_timeout = std::time::Duration::from_secs(config.timeout_secs.clamp(1, 900));
+        Self::with_http(desc, config, key, http)
+    }
+
+    /// Use a caller-supplied host allowlist and transport limits.
+    pub fn with_http(
+        desc: ModelDescriptor,
+        config: HttpTemplateConfig,
+        key: Option<Secret>,
+        http: HttpClientConfig,
+    ) -> Result<Self, ModelError> {
+        if config.auth.as_ref().is_some_and(|auth| !valid_header_name(&auth.header)) {
+            return Err(ModelError::config("http_template: invalid auth header name"));
+        }
         let pointers = [
             Some(&config.output_pointer),
             config.stop_pointer.as_ref(),
@@ -175,9 +186,6 @@ impl HttpTemplateModel {
                 "http_template: auth config and key must be given together",
             ));
         }
-        let mut http =
-            HttpClientConfig::new(Vec::<String>::new()).allow_base_url(&config.endpoint)?;
-        http.total_timeout = std::time::Duration::from_secs(config.timeout_secs.clamp(1, 900));
         let client = HttpClient::new(http)?;
         Ok(HttpTemplateModel {
             desc,

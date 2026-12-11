@@ -858,6 +858,13 @@ pub struct RenderContractTelemetryReport {
     pub offscreen_buffer_pool_bytes: usize,
 }
 
+/// Explicit object omissions from one compatibility render.
+#[derive(Default)]
+pub struct RenderOmissions {
+    pub skipped_objects: u64,
+    pub first_reason: Option<String>,
+}
+
 impl RenderContractTelemetryReport {
     fn from_contract_cache_with_scope(
         scope: &str,
@@ -1148,8 +1155,8 @@ impl PageResources {
             for (name, value) in xobject_dict.entries() {
                 if let Some(reference) = value.as_reference() {
                     page_resources.xobjects.insert(name.clone(), reference);
-                    if let Ok(PdfObject::Stream { dict, .. }) =
-                        reader.get_object(reference.0, reference.1)
+                    if let Ok(Some(dict)) =
+                        reader.stream_dictionary(reference.0, reference.1)
                     {
                         page_resources
                             .xobject_stream_dicts
@@ -1451,9 +1458,10 @@ impl PageArtifactCache {
 /// Whether the page artifact cache would keep these operations.
 fn operations_cacheable(operations: &[ContentOperation]) -> bool {
     let bytes = estimate_operations_bytes(operations);
-    bytes <= MAX_SINGLE_PAGE_OPERATIONS_BYTES
-        .min(MAX_SINGLE_PAGE_ARTIFACT_BYTES)
-        .min(MAX_PAGE_ARTIFACT_CACHE_BYTES)
+    bytes
+        <= MAX_SINGLE_PAGE_OPERATIONS_BYTES
+            .min(MAX_SINGLE_PAGE_ARTIFACT_BYTES)
+            .min(MAX_PAGE_ARTIFACT_CACHE_BYTES)
 }
 
 fn estimate_operations_bytes(operations: &[ContentOperation]) -> usize {
@@ -1650,6 +1658,19 @@ impl ContentEngine {
     pub fn open_path(path: impl AsRef<Path>) -> Result<Self> {
         let doc = PdfDocument::open_path(path)?;
         Ok(Self::from_document(doc))
+    }
+
+    /// Open a bounded PDF byte span without copying its backing file.
+    pub fn open_file_range(
+        file: std::fs::File,
+        label: impl AsRef<Path>,
+        start: u64,
+        length: u64,
+        password: &[u8],
+    ) -> Result<Self> {
+        Ok(Self::from_document(PdfDocument::open_file_range(
+            file, label, start, length, password,
+        )?))
     }
 
     pub fn open_bytes(data: Vec<u8>) -> Result<Self> {
@@ -3861,27 +3882,36 @@ impl ContentEngine {
         &self,
         page_number: usize,
     ) -> Result<Vec<crate::analysis::tables::Table>> {
+        // Filter to tables worth *reporting*: ruled/semantic always qualify;
+        // borderless (alignment-only) candidates must be regular dense grids,
+        // not key/value forms, prose columns, or lists. This gate is applied
+        // only on this reporting surface (shared by the CLI and the Python
+        // binding). Structural joins that need sparse aligned grids use
+        // `extract_table_candidates` instead. See `is_reportable_table`.
+        Ok(self
+            .extract_table_candidates(page_number)?
+            .into_iter()
+            .filter(crate::analysis::tables::is_reportable_table)
+            .collect())
+    }
+
+    /// Table candidates before the reportability gate. A continued row often
+    /// fills only one or two columns on its page, which is not a regular dense
+    /// grid, yet it is exactly what a cross-page structural join must see.
+    pub fn extract_table_candidates(
+        &self,
+        page_number: usize,
+    ) -> Result<Vec<crate::analysis::tables::Table>> {
         // An unusable structure tree falls back to geometric detection.
         if let Ok(semantic) = self.extract_semantic_document(&[page_number]) {
             if semantic.tagged && !semantic.tables.is_empty() {
                 return Ok(semantic.tables);
             }
         }
-
         let ops = self.get_page_content(page_number)?;
         let chunks = self.collect_page_text_chunks(page_number)?;
         let graphics = crate::analysis::graphics::collect_graphics(&ops);
-        // Filter to tables worth *reporting*: ruled/semantic always qualify;
-        // borderless (alignment-only) candidates must be regular dense grids,
-        // not key/value forms, prose columns, or lists. This gate is applied
-        // only here (the extract-tables reporting surface, shared by the CLI and
-        // the Python binding) and deliberately not inside the shared
-        // `detect_tables`, so the parse/field path keeps borderless regions it
-        // needs for label→value pairing. See `is_reportable_table`.
-        Ok(crate::analysis::tables::detect_tables(&chunks, &graphics)
-            .into_iter()
-            .filter(crate::analysis::tables::is_reportable_table)
-            .collect())
+        Ok(crate::analysis::tables::detect_tables(&chunks, &graphics))
     }
 
     /// Extract tables constrained to a page region.
@@ -4649,6 +4679,38 @@ impl ContentEngine {
     /// Render a page to a PixelBuffer at the given DPI.
     pub fn render_page(&self, page_number: usize, dpi: u32) -> Result<PixelBuffer> {
         PageRenderer::render_page(self, page_number, dpi)
+    }
+
+    /// Render with compatibility pixels and report how many objects the
+    /// renderer explicitly omitted during this synchronous page render.
+    pub fn render_page_with_skipped_objects(
+        &self,
+        page_number: usize,
+        dpi: u32,
+    ) -> Result<(PixelBuffer, u64)> {
+        use crate::render::page_renderer::thread_skipped_render_object_count;
+
+        let before = thread_skipped_render_object_count();
+        let pixels = self.render_page(page_number, dpi)?;
+        let skipped = thread_skipped_render_object_count().wrapping_sub(before);
+        Ok((pixels, skipped))
+    }
+
+    /// Render compatibility pixels and capture one bounded omission reason.
+    pub fn render_page_with_omissions(
+        &self,
+        page_number: usize,
+        dpi: u32,
+    ) -> Result<(PixelBuffer, RenderOmissions)> {
+        let capture = crate::render::page_renderer::RenderOmissionCapture::enter();
+        let (pixels, skipped_objects) = self.render_page_with_skipped_objects(page_number, dpi)?;
+        Ok((
+            pixels,
+            RenderOmissions {
+                skipped_objects,
+                first_reason: capture.reason(),
+            },
+        ))
     }
 
     /// Render a page with every text-showing operator laid out but not

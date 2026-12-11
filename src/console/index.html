@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Doxray · Document workspace</title>
+  <link rel="stylesheet" href="./app.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead"><strong>Doxray</strong><span>Document workspace</span></header>
+  <main>
+    <h1>Extract document fields</h1>
+    <p class="intro">Upload a batch, describe what to find, then review the extracted values before downloading your files.</p>
+    <noscript><p>This console needs JavaScript. The workspace API and command line remain available.</p></noscript>
+    <form id="connect" action="../v1/drafts" method="post" aria-labelledby="access-title">
+      <h2 id="access-title">Workspace access</h2>
+      <label for="token">Workspace token (required)</label>
+      <div class="inline">
+        <input id="token" name="token" type="password" required autocomplete="off" spellcheck="false">
+        <button type="submit">Connect</button>
+      </div>
+    </form>
+    <div id="connection" class="connection" hidden>
+      <span>Workspace connected</span>
+      <button type="button" id="disconnect" class="secondary">Disconnect</button>
+    </div>
+    <p id="notice" role="status" class="notice"></p>
+    <div id="workspace" class="workspace" hidden>
+      <section aria-labelledby="input-title">
+        <form id="submit-job" action="../v1/jobs" method="post" aria-labelledby="input-title">
+          <h2 id="input-title">Run setup</h2>
+          <label for="key">Job key (required)</label>
+          <input id="key" name="key" pattern="[a-zA-Z0-9_-]{1,48}" required aria-describedby="key-help" autocomplete="off" spellcheck="false">
+          <small id="key-help">Use the same key to reopen an existing job.</small>
+          <label for="files">Documents or archives</label>
+          <input id="files" name="files" type="file" multiple>
+          <label for="template">Prefill fields</label>
+          <select id="template" name="template">
+            <option value="employee_details">Employee details</option>
+            <option value="key_details">Key details</option>
+          </select>
+          <fieldset id="ocr-settings">
+            <legend>OCR languages</legend>
+            <p id="ocr-help">Select the languages printed in your scans. Only those packs are used, in the order shown.</p>
+            <div id="ocr-languages"></div>
+            <button type="button" id="add-ocr-language" class="secondary">Add another language</button>
+          </fieldset>
+          <label for="goal">Extraction instructions</label>
+          <textarea id="goal" name="goal" rows="4" maxlength="2048" aria-describedby="goal-help"></textarea>
+          <small id="goal-help">Preview custom instructions before uploading. Leave blank to run the selected plan.</small>
+          <button type="button" id="preview-plan" class="secondary">Preview instruction plan</button>
+          <details id="guided">
+            <summary>Edit extraction fields</summary>
+            <div id="field-editor"></div>
+            <button type="button" id="add-plan-field" class="secondary">Add a field</button>
+          </details>
+          <details id="advanced">
+            <summary>Advanced plan JSON</summary>
+            <label for="plan">Plan JSON</label>
+            <textarea id="plan" name="plan" rows="7" spellcheck="false" aria-describedby="plan-help"></textarea>
+            <small id="plan-help">An edited plan runs directly. Changes to the OCR language selector override the languages here.</small>
+          </details>
+          <fieldset>
+            <legend>Export formats</legend>
+            <div id="formats" class="formats"></div>
+          </fieldset>
+          <details>
+            <summary>Save or approve a workspace template</summary>
+            <label for="template-name">Template name</label>
+            <input id="template-name" name="template_name" maxlength="128">
+            <div class="actions">
+              <button type="button" id="save-plan" class="secondary">Save draft</button>
+              <button type="button" id="approve-plan" class="secondary">Approve saved draft</button>
+            </div>
+          </details>
+          <div class="actions">
+            <button type="submit">Upload and run</button>
+            <button type="button" class="secondary" id="open-job">Open existing job</button>
+          </div>
+        </form>
+      </section>
+      <section class="results" aria-labelledby="run-title">
+        <h2 id="run-title" tabindex="-1">Progress and results</h2>
+        <p id="run-status">No job open. Upload a batch or enter an existing key.</p>
+        <progress id="progress" aria-label="Documents processed" hidden></progress>
+        <div class="actions" id="job-actions" hidden>
+          <button type="button" class="secondary" id="resume">Resume worker</button>
+          <button type="button" class="secondary" id="cancel">Cancel</button>
+          <button type="button" class="secondary" id="retry">Retry</button>
+        </div>
+        <div id="downloads" class="downloads"></div>
+        <form id="fill-template" action="../v1/jobs" method="post" aria-labelledby="fill-title" hidden>
+          <h3 id="fill-title">Fill a document template</h3>
+          <label for="fill-target">Candidate or workflow row</label>
+          <select id="fill-target" name="target" required></select>
+          <label for="fill-file">Word or PDF template</label>
+          <input id="fill-file" name="template_file" type="file" accept=".docx,.pdf" aria-describedby="fill-help" required>
+          <small id="fill-help">For Word, put each {{field_id}} in its own text run. For PDF, name each fillable text field doxray.field_id.</small>
+          <button type="submit">Download filled template</button>
+        </form>
+        <form id="review" action="../v1/jobs" method="post" aria-labelledby="review-title" hidden>
+          <h3 id="review-title">Review a field</h3>
+          <label for="record">Candidate record</label>
+          <select id="record" name="record" required></select>
+          <label for="field">Field</label>
+          <select id="field" name="field" required></select>
+          <p id="candidate" class="candidate"></p>
+          <label for="decision">Decision</label>
+          <select id="decision" name="decision">
+            <option value="accept">Accept candidate</option>
+            <option value="reject">Reject candidate</option>
+            <option value="correct">Correct value</option>
+          </select>
+          <div id="correction" hidden>
+            <label for="value">Corrected value (required)</label>
+            <input id="value" name="value" maxlength="512">
+          </div>
+          <label for="reason">Review reason (required)</label>
+          <textarea id="reason" name="reason" rows="2" maxlength="1024" required></textarea>
+          <button type="submit">Save decision and regenerate exports</button>
+        </form>
+        <form id="match-review" action="../v1/jobs" method="post" aria-labelledby="match-title" hidden>
+          <h3 id="match-title">Review record matches</h3>
+          <label for="match-pair">Record pair</label>
+          <select id="match-pair" name="pair" required aria-describedby="match-details"></select>
+          <div id="match-details" class="candidate"></div>
+          <label for="match-action">Decision</label>
+          <select id="match-action" name="action" required>
+            <option value="">Choose a decision</option>
+            <option value="link">Link records</option>
+            <option value="keep_separate">Keep records separate</option>
+            <option id="clear-match" value="clear">Clear previous decision</option>
+          </select>
+          <label for="match-reason">Review reason (required)</label>
+          <textarea id="match-reason" name="reason" rows="2" maxlength="1024" required></textarea>
+          <button type="submit">Save match decision</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

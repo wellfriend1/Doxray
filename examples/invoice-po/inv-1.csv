@@ -1,0 +1,11 @@
+field,value
+Type,Invoice
+Number,INV-1
+Buyer,B01
+Supplier,S01
+PO,P01
+Date,2026-12-01
+Line,L01 SKU1 EA 2 50.00
+Tax,5.00
+Discount,None
+Total,105.00 USD

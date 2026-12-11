@@ -1,4 +1,63 @@
-//! Doxray's local inspection entry point. Results are observations, not verified records.
+//! Doxray's document intelligence engine: durable sources, evidence and workflows.
+
+mod adapters;
+pub mod archive;
+pub mod business_workflow;
+mod checkpoints;
+mod containers;
+pub mod contracts;
+pub mod coverage;
+mod document_analysis;
+#[cfg(feature = "http")]
+pub mod enterprise;
+#[cfg(feature = "providers")]
+mod extract_ai;
+#[cfg(feature = "providers")]
+mod local_ocr;
+mod ocr_languages;
+pub mod extraction;
+#[cfg(feature = "providers")]
+pub mod extraction_jobs;
+#[cfg(feature = "providers")]
+mod extraction_layout;
+#[cfg(feature = "providers")]
+pub mod extraction_review;
+#[cfg(feature = "providers")]
+pub mod form_fill;
+#[cfg(feature = "http")]
+pub mod http;
+mod invoice;
+#[doc(hidden)]
+pub mod legacy_spreadsheet;
+pub mod mail;
+#[cfg(feature = "mailbox")]
+pub mod mailbox;
+mod money;
+#[doc(hidden)]
+pub mod native_office;
+mod office;
+mod operator;
+mod output;
+pub mod partitioned;
+#[cfg(feature = "providers")]
+pub mod providers;
+#[cfg(feature = "providers")]
+pub mod redaction;
+pub mod readers;
+#[cfg(feature = "providers")]
+mod reconciliation;
+pub mod research;
+mod resources;
+mod rtf;
+pub mod runtime;
+pub mod service;
+mod source_password;
+mod store;
+pub mod template_library;
+mod workflow;
+mod zipmeta;
+
+pub use store::{RunError, Workspace};
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -126,38 +185,71 @@ pub fn inspect_source(occurrence: u64, path: &Path) -> Inspection {
 // Read, hash, and copy the same stream. Readers operate on the copied bytes, so
 // they cannot observe a later replacement of the input path.
 fn snapshot(path: &Path, limit: u64) -> io::Result<(NamedTempFile, u64, String, bool)> {
-    if !fs::metadata(path)?.is_file() {
-        return Err(io::Error::new(
+    copy_source(path, limit, NamedTempFile::new()?).map_err(|error| match error {
+        SnapshotError::Input(error) | SnapshotError::Storage(error) => error,
+    })
+}
+
+enum SnapshotError {
+    Input(io::Error),
+    Storage(io::Error),
+}
+
+fn copy_source(
+    path: &Path,
+    limit: u64,
+    copy: NamedTempFile,
+) -> Result<(NamedTempFile, u64, String, bool), SnapshotError> {
+    if !fs::metadata(path).map_err(SnapshotError::Input)?.is_file() {
+        return Err(SnapshotError::Input(io::Error::new(
             io::ErrorKind::InvalidInput,
             "expected a regular file",
-        ));
+        )));
     }
-    let mut source = File::open(path)?.take(limit + 1);
-    let mut copy = NamedTempFile::new()?;
+    let source = File::open(path).map_err(SnapshotError::Input)?;
+    if !source.metadata().map_err(SnapshotError::Input)?.is_file() {
+        return Err(SnapshotError::Input(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected a regular file",
+        )));
+    }
+    copy_stream(source, limit, copy)
+}
+
+fn copy_stream(
+    source: impl Read,
+    limit: u64,
+    mut copy: NamedTempFile,
+) -> Result<(NamedTempFile, u64, String, bool), SnapshotError> {
+    let mut source = source.take(limit + 1);
     let mut hasher = Sha256::new();
     let mut size = 0;
     let mut header = Vec::with_capacity(1024);
     let mut buf = [0; 64 * 1024];
     loop {
-        let count = source.read(&mut buf)?;
+        let count = source.read(&mut buf).map_err(SnapshotError::Input)?;
         if count == 0 {
             break;
         }
         size += count as u64;
         if size > limit {
-            return Err(io::Error::new(
+            return Err(SnapshotError::Input(io::Error::new(
                 io::ErrorKind::FileTooLarge,
                 format!("inspection limit is {limit} bytes"),
-            ));
+            )));
         }
         let chunk = &buf[..count];
         header.extend_from_slice(&chunk[..chunk.len().min(1024 - header.len())]);
         hasher.update(chunk);
-        copy.write_all(chunk)?;
+        copy.write_all(chunk).map_err(SnapshotError::Storage)?;
     }
-    copy.flush()?;
-    let is_pdf = header.windows(5).any(|window| window == b"%PDF-");
+    copy.flush().map_err(SnapshotError::Storage)?;
+    let is_pdf = is_pdf_header(&header);
     Ok((copy, size, format!("{:x}", hasher.finalize()), is_pdf))
+}
+
+fn is_pdf_header(header: &[u8]) -> bool {
+    header.windows(5).any(|window| window == b"%PDF-")
 }
 
 fn inspect_pdf(path: &Path, result: &mut Inspection) {

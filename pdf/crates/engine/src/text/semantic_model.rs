@@ -40,6 +40,10 @@ pub struct TextSemanticOptions {
     pub prefer_actual_text: bool,
     pub include_structure: bool,
     pub include_detailed_provenance: bool,
+    /// Match horizontal LTR chunks to their layout line and infer spaces from
+    /// the distance between painted runs.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub positioned_ltr: bool,
     pub cjk_segmentation: CjkSegmentationMode,
     pub max_chunks_per_page: usize,
     pub max_chars_per_page: usize,
@@ -58,6 +62,7 @@ impl Default for TextSemanticOptions {
             prefer_actual_text: true,
             include_structure: true,
             include_detailed_provenance: false,
+            positioned_ltr: false,
             cjk_segmentation: CjkSegmentationMode::Char,
             max_chunks_per_page: DEFAULT_MAX_CHUNKS_PER_PAGE,
             max_chars_per_page: DEFAULT_MAX_CHARS_PER_PAGE,
@@ -1360,7 +1365,7 @@ pub fn build_text_semantic_page_from_marked_chunks(
         );
         let mut lines = Vec::new();
         for line in spec.lines {
-            let candidates = chunks_for_bbox(&working, line.bbox, line.direction);
+            let candidates = chunks_for_bbox(&working, line.bbox, line.direction, options.positioned_ltr);
             let built = if candidates.is_empty() {
                 build_line_from_text(
                     &line.text,
@@ -1810,10 +1815,23 @@ fn chunks_for_bbox(
     chunks: &[ChunkRef],
     bbox: BBox,
     direction: SemanticTextDirection,
+    positioned_ltr: bool,
 ) -> Vec<ChunkRef> {
     let mut selected: Vec<ChunkRef> = chunks
         .iter()
         .filter(|candidate| {
+            if positioned_ltr && matches!(direction, SemanticTextDirection::LeftToRight) {
+                let chunk = &candidate.chunk;
+                // The layout line was assembled from these same chunk metrics.
+                // Intersecting ink alone can also include the previous row.
+                let tolerance = 0.01;
+                let height = if chunk.font_size > 0.0 { chunk.font_size } else { 1.0 };
+                return !chunk.is_vertical
+                    && chunk.x >= bbox.x0 - tolerance
+                    && chunk.right() <= bbox.x1 + tolerance
+                    && chunk.y >= bbox.y0 - tolerance
+                    && chunk.y + height <= bbox.y1 + tolerance;
+            }
             candidate.bbox.intersects_bbox(bbox)
                 || (matches!(direction, SemanticTextDirection::Vertical)
                     && center_y(candidate.bbox, bbox))
@@ -1907,14 +1925,26 @@ fn build_line_from_chunks(
     let mut spans = Vec::new();
     let mut words = Vec::new();
     let mut text_parts: Vec<String> = Vec::new();
+    let mut previous: Option<&TextChunk> = None;
 
     for chunk_ref in chunks {
         let chunk = &chunk_ref.chunk;
         if chunk.text.trim().is_empty() {
             continue;
         }
-        if !text_parts.is_empty() && needs_space(text_parts.last().unwrap(), &chunk.text, direction)
-        {
+        let separate = previous.is_some_and(|previous| {
+            if options.positioned_ltr && matches!(direction, SemanticTextDirection::LeftToRight)
+                && !previous.is_rtl && !chunk.is_rtl
+            {
+                !previous.text.ends_with(char::is_whitespace)
+                    && !chunk.text.starts_with(char::is_whitespace)
+                    && chunk.x - previous.right() > crate::text::reading_order::WORD_GAP_EM
+                        * previous.font_size.min(chunk.font_size).max(1.0)
+            } else {
+                needs_space(&previous.text, &chunk.text, direction)
+            }
+        });
+        if separate {
             text_parts.push(" ".to_string());
             let quad = chars
                 .last()
@@ -1946,6 +1976,7 @@ fn build_line_from_chunks(
             *global_char_index += 1;
         }
         text_parts.push(chunk.text.clone());
+        previous = Some(chunk);
 
         let start_char = *global_char_index;
         let chunk_chars = char_quads_for_chunk(chunk, chunk_ref.original_index, global_char_index);

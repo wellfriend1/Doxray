@@ -60,6 +60,18 @@ impl PdfDocument {
         Ok(Self::from_reader(PdfReader::from_path(path)?))
     }
 
+    pub(crate) fn open_file_range(
+        file: std::fs::File,
+        label: impl AsRef<Path>,
+        start: u64,
+        length: u64,
+        password: &[u8],
+    ) -> Result<Self> {
+        Ok(Self::from_reader(PdfReader::from_file_range(
+            file, label, start, length, password,
+        )?))
+    }
+
     pub fn open_bytes(data: Vec<u8>) -> Result<Self> {
         Ok(Self::from_reader(PdfReader::from_bytes(data)?))
     }
