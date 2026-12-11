@@ -1084,3 +1084,99 @@ pub(crate) fn visit_publications(
     }
     Ok(())
 }
+
+#[cfg(feature = "providers")]
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConsensusAssertion {
+    pub occurrence: u64,
+    pub field: String,
+    pub value: String,
+    #[serde(default)]
+    pub tiebreak_agreed: bool,
+}
+
+#[cfg(feature = "providers")]
+fn consensus_grounded(field: &str, value: &str, ocr_text: &str, tiebreak_agreed: bool) -> bool {
+    let val = value.trim().to_ascii_lowercase();
+    if val.is_empty() {
+        return false;
+    }
+    let hay = ocr_text.to_ascii_lowercase();
+    if field == "total" || field == "subtotal" || field == "tax" || field == "discount" {
+        let digits: String = val.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect();
+        if digits.is_empty() {
+            return false;
+        }
+        let hay_compact: String = hay.chars().filter(|c| c.is_ascii_digit() || *c == '.' || c.is_whitespace()).collect();
+        return hay_compact.contains(&digits) || tiebreak_agreed;
+    }
+    if field == "date" {
+        let year = val.split(|c: char| !c.is_ascii_digit()).find(|p| p.len() == 4);
+        if let Some(y) = year {
+            return hay.contains(y) || hay.contains(&y[2..]) || tiebreak_agreed;
+        }
+        return tiebreak_agreed;
+    }
+    let tokens: Vec<&str> = val
+        .split(|c: char| c.is_whitespace() || matches!(c, ',' | '.' | '/' | '-' | ':' | ';'))
+        .filter(|t| t.len() >= 2)
+        .collect();
+    if tokens.is_empty() {
+        return false;
+    }
+    let hits = tokens.iter().filter(|t| hay.contains(**t)).count();
+    let ratio = hits as f64 / tokens.len() as f64;
+    ratio >= 0.85 || (tiebreak_agreed && ratio >= 0.70)
+}
+
+#[cfg(feature = "providers")]
+pub(crate) fn verify_consensus(
+    workspace: &Workspace,
+    extraction_key: &str,
+    assertions: &[ConsensusAssertion],
+) -> Result<Value> {
+    let file = artifact(workspace, extraction_key, "records.json")?;
+    let mut report: Results = serde_json::from_reader(file)?;
+    let mut verified_fields = Vec::new();
+    for assertion in assertions {
+        let Some(source) = report.sources.iter_mut().find(|s| s.occurrence == assertion.occurrence) else {
+            continue;
+        };
+        let Some(src_meta) = source.source.as_ref() else {
+            continue;
+        };
+        let Some(receipt) = source.local_ocr.iter().find(|r| r.crop == [0, 0, r.size[0], r.size[1]]) else {
+            continue;
+        };
+        receipt.verify(assertion.occurrence, &src_meta.sha256)?;
+        let ocr_text = receipt.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ");
+        let grounded = consensus_grounded(&assertion.field, &assertion.value, &ocr_text, assertion.tiebreak_agreed);
+        if grounded {
+            for record in &mut source.records {
+                if record.fields.contains_key(&assertion.field) {
+                    record.accepted.insert(assertion.field.clone());
+                }
+            }
+        }
+        verified_fields.push(serde_json::json!({
+            "occurrence": assertion.occurrence,
+            "field": assertion.field,
+            "verified": grounded,
+        }));
+    }
+    let mut source_statuses = Vec::new();
+    for source in &mut report.sources {
+        source.refresh_required_data(&report.plan)?;
+        source_statuses.push(serde_json::json!({
+            "occurrence": source.occurrence,
+            "required_data": source.required_data.map(RequiredData::label),
+        }));
+    }
+    Ok(serde_json::json!({
+        "schema_version": 1,
+        "extraction_key": extraction_key,
+        "verified_fields": verified_fields,
+        "sources": source_statuses,
+    }))
+}

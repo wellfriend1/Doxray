@@ -108,7 +108,8 @@ class RollingOcrPool:
                 old = self.slots[i]
                 self.recycles += 1
                 self.slots[i] = self._spawn(i)
-                self._kill(old)
+                # Grace period: let in-flight concurrent workers finish on the old socket before reaping
+                threading.Timer(60.0, self._kill, args=(old,)).start()
                 self.uses[i] = 1
             return self.slots[i][1]
 

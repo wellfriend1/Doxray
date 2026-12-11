@@ -205,6 +205,11 @@ pub enum Operation {
     CompareVision {
         key: String,
     },
+    #[cfg(feature = "providers")]
+    VerifyConsensus {
+        extraction_key: String,
+        assertions: Vec<crate::extraction::ConsensusAssertion>,
+    },
 }
 
 #[derive(Deserialize)]
@@ -517,6 +522,10 @@ impl<'a> Service<'a> {
             #[cfg(feature = "providers")]
             Operation::CompareVision { key } => {
                 crate::providers::compare_vision(self.workspace, &key)
+            }
+            #[cfg(feature = "providers")]
+            Operation::VerifyConsensus { extraction_key, assertions } => {
+                crate::extraction::verify_consensus(self.workspace, &extraction_key, &assertions)
             }
         }
     }
