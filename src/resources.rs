@@ -184,3 +184,53 @@ fn cgroup_root() -> Option<std::path::PathBuf> {
         .all(|part| matches!(part, Component::Normal(_)))
         .then(|| Path::new("/sys/fs/cgroup").join(group))
 }
+
+/// Universal hardware auto-tuner: inspects available vCPUs and cgroup/host RAM
+/// to recommend safe OCR worker pool, recycle cadence, and batch size across
+/// constrained single devices (2 vCPU / 2.5 GiB), medium nodes, and full hosts.
+pub fn hardware_profile() -> serde_json::Value {
+    let vcpus = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2);
+    let ram_mib = detect_ram_mib().unwrap_or(2560);
+    let (tier, ocr_workers, recycle_every, batch_size, ram_cap_mib) = if ram_mib <= 3200 {
+        ("constrained_single_device", 1usize.max(vcpus.min(2) - 1), 32usize, 4usize, 1800u64)
+    } else if ram_mib <= 10240 {
+        ("medium_node", vcpus.min(2).max(1), 64usize, 8usize, 3500u64)
+    } else {
+        ("full_host", vcpus.min(4).max(2), 100usize, 8usize, 6000u64)
+    };
+    serde_json::json!({
+        "tier": tier,
+        "vcpus": vcpus,
+        "ram_mib": ram_mib,
+        "recommended_ocr_workers": ocr_workers,
+        "recommended_recycle_every_docs": recycle_every,
+        "recommended_batch_size": batch_size,
+        "target_ram_cap_mib": ram_cap_mib,
+        "graceful_reap_seconds": 60,
+    })
+}
+
+fn detect_ram_mib() -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(root) = cgroup_root() {
+            if let Some(max_bytes) = cgroup_u64(&root, "memory.max") {
+                if max_bytes > 0 && max_bytes < (1u64 << 50) {
+                    return Some(max_bytes / (1024 * 1024));
+                }
+            }
+        }
+        if let Ok(meminfo) = std::fs::read_to_string("/proc/meminfo") {
+            for line in meminfo.lines() {
+                if let Some(rest) = line.strip_prefix("MemTotal:") {
+                    if let Some(kb) = rest.split_whitespace().next().and_then(|v| v.parse::<u64>().ok()) {
+                        return Some(kb / 1024);
+                    }
+                }
+            }
+        }
+    }
+    None
+}

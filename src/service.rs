@@ -210,6 +210,23 @@ pub enum Operation {
         extraction_key: String,
         assertions: Vec<crate::extraction::ConsensusAssertion>,
     },
+    CheckLanguage {
+        #[serde(default)]
+        ocr_languages: Option<Vec<String>>,
+        #[serde(default)]
+        occurrence: Option<u64>,
+        #[serde(default)]
+        sample_text: Option<String>,
+    },
+    UnlockDocument {
+        occurrence: u64,
+        password: String,
+    },
+    QueueMail {
+        request: crate::mail_outbox::MailRequest,
+    },
+    FlushMailOutbox,
+    HardwareProfile,
 }
 
 #[derive(Deserialize)]
@@ -322,7 +339,7 @@ impl<'a> Service<'a> {
         false
     }
 
-    fn execute(&self, operation: Operation) -> Result<Value> {
+    pub(crate) fn execute(&self, operation: Operation) -> Result<Value> {
         match operation {
             Operation::Attach { key, role, path } => {
                 value(self.workspace.admit(&key, role, &path)?)
@@ -526,6 +543,26 @@ impl<'a> Service<'a> {
             #[cfg(feature = "providers")]
             Operation::VerifyConsensus { extraction_key, assertions } => {
                 crate::extraction::verify_consensus(self.workspace, &extraction_key, &assertions)
+            }
+            Operation::CheckLanguage { ocr_languages, occurrence, sample_text } => {
+                crate::language_gate::check_workspace(
+                    self.workspace,
+                    ocr_languages.as_deref(),
+                    occurrence,
+                    sample_text.as_deref(),
+                )
+            }
+            Operation::UnlockDocument { occurrence, password } => {
+                crate::source_password::store_unlock(self.workspace, occurrence, &password)
+            }
+            Operation::QueueMail { request } => {
+                crate::mail_outbox::queue(self.workspace, request)
+            }
+            Operation::FlushMailOutbox => {
+                crate::mail_outbox::flush(self.workspace)
+            }
+            Operation::HardwareProfile => {
+                Ok(crate::resources::hardware_profile())
             }
         }
     }

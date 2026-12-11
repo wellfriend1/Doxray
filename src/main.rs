@@ -657,6 +657,11 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
             )?;
             Ok(ExitCode::SUCCESS)
         }
+        Some((command, [root])) if command == "mcp-stdio" => {
+            let workspace = Workspace::open(Path::new(root))?;
+            doxray::mcp::serve_stdio(&workspace)?;
+            Ok(ExitCode::SUCCESS)
+        }
         #[cfg(feature = "http")]
         Some((command, [root, address])) if command == "serve-v1" => {
             let Some(address) = address.to_str().and_then(|address| address.parse().ok()) else {

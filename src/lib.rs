@@ -27,11 +27,14 @@ pub mod form_fill;
 #[cfg(feature = "http")]
 pub mod http;
 mod invoice;
+pub mod language_gate;
 #[doc(hidden)]
 pub mod legacy_spreadsheet;
 pub mod mail;
+pub mod mail_outbox;
 #[cfg(feature = "mailbox")]
 pub mod mailbox;
+pub mod mcp;
 mod money;
 #[doc(hidden)]
 pub mod native_office;

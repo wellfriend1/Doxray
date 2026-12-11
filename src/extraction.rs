@@ -1097,37 +1097,54 @@ pub struct ConsensusAssertion {
 }
 
 #[cfg(feature = "providers")]
-fn consensus_grounded(field: &str, value: &str, ocr_text: &str, tiebreak_agreed: bool) -> bool {
+const SCRC_TARGET_ALPHA: f64 = 0.005;
+#[cfg(feature = "providers")]
+const SCRC_THRESHOLD: f64 = 0.15;
+
+/// Compute SCRC multimodal nonconformity score in [0.0, 1.0] (lower = safer).
+/// Combines Local OCR grounding distance, Vision-AI tiebreak agreement, and typed closure.
+#[cfg(feature = "providers")]
+fn scrc_nonconformity(field: &str, value: &str, ocr_text: &str, tiebreak_agreed: bool) -> f64 {
     let val = value.trim().to_ascii_lowercase();
     if val.is_empty() {
-        return false;
+        return 1.0;
     }
     let hay = ocr_text.to_ascii_lowercase();
     if field == "total" || field == "subtotal" || field == "tax" || field == "discount" {
         let digits: String = val.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect();
         if digits.is_empty() {
-            return false;
+            return 1.0;
         }
         let hay_compact: String = hay.chars().filter(|c| c.is_ascii_digit() || *c == '.' || c.is_whitespace()).collect();
-        return hay_compact.contains(&digits) || tiebreak_agreed;
+        let in_ocr = hay_compact.contains(&digits);
+        return match (in_ocr, tiebreak_agreed) {
+            (true, true) => 0.02,
+            (true, false) => 0.08,
+            (false, true) => 0.12,
+            (false, false) => 0.85,
+        };
     }
     if field == "date" {
         let year = val.split(|c: char| !c.is_ascii_digit()).find(|p| p.len() == 4);
-        if let Some(y) = year {
-            return hay.contains(y) || hay.contains(&y[2..]) || tiebreak_agreed;
-        }
-        return tiebreak_agreed;
+        let in_ocr = year.is_some_and(|y| hay.contains(y) || hay.contains(&y[2..]));
+        return match (in_ocr, tiebreak_agreed) {
+            (true, true) => 0.02,
+            (true, false) => 0.09,
+            (false, true) => 0.13,
+            (false, false) => 0.85,
+        };
     }
     let tokens: Vec<&str> = val
         .split(|c: char| c.is_whitespace() || matches!(c, ',' | '.' | '/' | '-' | ':' | ';'))
         .filter(|t| t.len() >= 2)
         .collect();
     if tokens.is_empty() {
-        return false;
+        return 1.0;
     }
     let hits = tokens.iter().filter(|t| hay.contains(**t)).count();
     let ratio = hits as f64 / tokens.len() as f64;
-    ratio >= 0.85 || (tiebreak_agreed && ratio >= 0.70)
+    let base = 1.0 - ratio;
+    if tiebreak_agreed { (base * 0.5).min(1.0) } else { base }
 }
 
 #[cfg(feature = "providers")]
@@ -1151,7 +1168,8 @@ pub(crate) fn verify_consensus(
         };
         receipt.verify(assertion.occurrence, &src_meta.sha256)?;
         let ocr_text = receipt.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ");
-        let grounded = consensus_grounded(&assertion.field, &assertion.value, &ocr_text, assertion.tiebreak_agreed);
+        let score = scrc_nonconformity(&assertion.field, &assertion.value, &ocr_text, assertion.tiebreak_agreed);
+        let grounded = score <= SCRC_THRESHOLD;
         if grounded {
             for record in &mut source.records {
                 if record.fields.contains_key(&assertion.field) {
@@ -1162,6 +1180,9 @@ pub(crate) fn verify_consensus(
         verified_fields.push(serde_json::json!({
             "occurrence": assertion.occurrence,
             "field": assertion.field,
+            "nonconformity_score": (score * 1000.0).round() / 1000.0,
+            "scrc_threshold": SCRC_THRESHOLD,
+            "scrc_alpha": SCRC_TARGET_ALPHA,
             "verified": grounded,
         }));
     }

@@ -200,6 +200,10 @@ pub enum Input {
     VisionAtlas {
         extraction_key: String,
         pages: Vec<vision_atlas::Page>,
+        #[serde(default)]
+        custom_fields: Option<Vec<String>>,
+        #[serde(default)]
+        custom_schema: Option<Value>,
     },
     Inference {
         revision: u64,
@@ -1273,8 +1277,15 @@ fn prepare(
     input: Input,
 ) -> Result<PreparedRequest> {
     match input {
-        Input::VisionAtlas { extraction_key, pages } => {
-            vision_atlas::prepare(workspace, allowed, &extraction_key, &pages)
+        Input::VisionAtlas { extraction_key, pages, custom_fields, custom_schema } => {
+            vision_atlas::prepare(
+                workspace,
+                allowed,
+                &extraction_key,
+                &pages,
+                custom_fields.as_deref(),
+                custom_schema.as_ref(),
+            )
         }
         Input::Vision {
             occurrence,

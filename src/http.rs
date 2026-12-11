@@ -391,7 +391,8 @@ fn routes(state: Shared) -> Router {
         .route("/v1/operator/summary", get(operator_summary))
         .route("/v1/mail-gateway/delivery", post(mail_gateway))
         .route("/v1/mail-gateway/receipts", get(mail_receipts))
-        .route("/v1/mail-gateway/cutoff", post(mail_cutoff));
+        .route("/v1/mail-gateway/cutoff", post(mail_cutoff))
+        .route("/mcp", post(mcp_endpoint).layer(DefaultBodyLimit::max(4 << 20)));
     #[cfg(feature = "providers")]
     let router = router
         .route("/v1/providers/readiness", get(provider_readiness))
@@ -1929,6 +1930,17 @@ async fn mail_receipts(State(host): State<Shared>) -> Response {
         }).collect::<Vec<_>>();
         Ok(Some(serde_json::to_value(result)?))
     }).await)
+}
+
+async fn mcp_endpoint(
+    State(host): State<Shared>,
+    Json(body): Json<serde_json::Value>,
+) -> Response {
+    match tokio::task::spawn_blocking(move || crate::mcp::handle_rpc(&host.workspace, &body)).await {
+        Ok(Some(resp)) => (StatusCode::OK, Json(resp)).into_response(),
+        Ok(None) => StatusCode::ACCEPTED.into_response(),
+        Err(_) => problem(StatusCode::INTERNAL_SERVER_ERROR, "mcp_worker_failed"),
+    }
 }
 
 async fn mail_cutoff(
