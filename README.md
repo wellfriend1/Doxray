@@ -225,3 +225,5 @@ doxray mcp-stdio ./workspace
 
 1. **Non-Commercial / Evaluation License (Unmodified Only):** You may view, compile, and run Doxray **strictly in unmodified form** for personal, educational, or internal non-commercial evaluation. **No modifications, derivative works, patches, redistribution of modified copies, or commercial use are permitted.** See [`LICENSE`](LICENSE).
 2. **Commercial License:** Required for commercial production use, hosted SaaS/API services, OEM/white-label embedding, or any authorized customization. See [`LICENSE-COMMERCIAL.md`](LICENSE-COMMERCIAL.md).
+
+For commercial licensing or any inquiries, contact **[contact@wellfriend.dev](mailto:contact@wellfriend.dev)**.

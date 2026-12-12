@@ -19,4 +19,4 @@ You must obtain a Commercial License before using Doxray for any of the followin
 
 ## Obtaining a Commercial License
 
-To request a Commercial License, please contact the repository owner via GitHub (`wellfriend1/Doxray`) with your organization name, intended deployment topology (single-device or HA cluster), and estimated monthly document volume.
+To request a Commercial License or for any inquiries, email **[contact@wellfriend.dev](mailto:contact@wellfriend.dev)** with your organization name, intended deployment topology (single-device or HA cluster), and estimated monthly document volume.
