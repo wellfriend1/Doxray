@@ -1368,9 +1368,14 @@ pub fn evaluate_scrc_v4_with_decision(
     );
     if let Some(p_yes) = decision_prob {
         let dec_nonconf = (1.0 - p_yes.clamp(0.0, 1.0)).clamp(0.0, 1.0);
-        // Conformal fusion: take the worst-case (max) risk between structural grounding and Decision Model P(yes)
+        // Ultra-strict <0.1% calibration when a probabilistic Decision Model is active:
+        // require P(yes) >= 0.990 (dec_nonconf <= 0.01) and P(ambiguous) <= 0.03.
+        if ambiguity_prob.is_some_and(|p| p > 0.03) {
+            return (0.80, 0.01, false);
+        }
+        let strict_thresh = base_thresh.min(0.01);
         let fused = base_score.max(dec_nonconf);
-        return (fused, base_thresh, fused <= base_thresh);
+        return (fused, strict_thresh, fused <= strict_thresh);
     }
     (base_score, base_thresh, base_score <= base_thresh)
 }
@@ -1502,9 +1507,9 @@ mod scrc_v2_tests {
     fn calibrated_decision_probability_fuses_with_scrc_v4() {
         let ocr = "LOT 3 JALAN PELABUR 23/1 SHAH ALAM 40300";
         let (_, _, ok_hi) = evaluate_scrc_v4_with_decision(
-            "address", "LOT 3 JALAN PELABUR 23/1 SHAH ALAM 40300", ocr, true, 2, true, false, false, Some(0.98), Some(0.02),
+            "address", "LOT 3 JALAN PELABUR 23/1 SHAH ALAM 40300", ocr, true, 2, true, false, false, Some(0.995), Some(0.01),
         );
-        assert!(ok_hi, "high P(yes)=0.98 and low P(ambig)=0.02 must verify");
+        assert!(ok_hi, "high P(yes)=0.995 and low P(ambig)=0.01 must verify");
 
         let (_, _, ok_lo) = evaluate_scrc_v4_with_decision(
             "address", "LOT 3 JALAN PELABUR 23/1 SHAH ALAM 40300", ocr, true, 2, true, false, false, Some(0.85), Some(0.02),

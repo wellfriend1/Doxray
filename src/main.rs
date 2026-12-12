@@ -132,7 +132,8 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
             let volume = Path::new(&rest[0]);
             let out_root = Path::new(&rest[1]);
             let num_shards: usize = rest.get(2).and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(3);
-            doxray::vision_direct::prepare_hard_shards(volume, out_root, num_shards)?;
+            let total_docs: usize = rest.get(3).and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(5000);
+            doxray::vision_direct::prepare_hard_shards(volume, out_root, num_shards, total_docs)?;
             Ok(ExitCode::SUCCESS)
         }
         #[cfg(feature = "providers")]
@@ -143,7 +144,9 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
             let workers: usize = rest.get(3).and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(12);
             let rpm: usize = rest.get(4).and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(90);
             let socks = rest.get(5).and_then(|s| s.to_str()).unwrap_or("127.0.0.1:1080");
-            doxray::vision_direct::run_shard_hard_bench(shard_dir, key_file, out_file, workers, rpm, socks)?;
+            let dec_key_file = rest.get(6).map(Path::new);
+            let dec_model = rest.get(7).and_then(|s| s.to_str()).unwrap_or("perplexity/pplx-decider-v1.3:free");
+            doxray::vision_direct::run_shard_hard_bench(shard_dir, key_file, out_file, workers, rpm, socks, dec_key_file, dec_model)?;
             Ok(ExitCode::SUCCESS)
         }
         #[cfg(feature = "providers")]

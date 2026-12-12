@@ -1363,10 +1363,96 @@ struct ShardEntry {
     ref_text: String,
 }
 
+/// Universal OpenRouter Decisions API caller (works with ANY paid or free Decision Model,
+/// e.g. `perplexity/pplx-decider-v1.3`, `perplexity/pplx-decider-flash-v1.3`, or `:free` variants).
+/// Sends the actual receipt image + candidate fields and returns calibrated `noul` P(yes) scores.
+fn call_decision_model(
+    b64_img: &str,
+    company: &str,
+    address: &str,
+    date: &str,
+    total: &str,
+    or_key: &str,
+    dec_model: &str,
+    dec_limiter: &RateLimiter,
+) -> std::result::Result<Value, String> {
+    let state_text = format!(
+        "Extracted candidates to verify strictly against the receipt image:\n\
+         - company: {company}\n\
+         - address: {address}\n\
+         - date: {date}\n\
+         - total: {total}"
+    );
+    let payload = json!({
+        "model": dec_model,
+        "state": [
+            {"type": "text", "text": state_text},
+            {"type": "image_url", "image_url": {"url": format!("data:image/jpeg;base64,{b64_img}")}},
+        ],
+        "questions": {
+            "company_exact": {
+                "type": "noul",
+                "instructions": "Look at the receipt image. Is the candidate company the exact verbatim primary business/legal name printed at the top (ignoring any registration number in parentheses)?"
+            },
+            "address_exact": {
+                "type": "noul",
+                "instructions": "Look at the receipt image. Does the candidate address contain EVERY printed line, street/lot number, 5-digit postcode, and city verbatim with ZERO omitted lines or typos?"
+            },
+            "date_exact": {
+                "type": "noul",
+                "instructions": "Look at the receipt image. Does the candidate date match the exact printed transaction date?"
+            },
+            "total_exact": {
+                "type": "noul",
+                "instructions": "Look at the receipt image. Is the candidate total the exact final payable total (not cash tendered, change, or subtotal)?"
+            },
+            "entity_ambiguous": {
+                "type": "noul",
+                "instructions": "Look at the top of the receipt image. Do two different competing business/brand/company names appear (e.g. a franchise brand logo plus a different legal entity name)?"
+            }
+        }
+    }).to_string();
+
+    let mut last_err = String::new();
+    for attempt in 0..4u64 {
+        dec_limiter.acquire();
+        let mut child = match Command::new("curl")
+            .args(["-sS", "--max-time", "35", "-X", "POST", "https://openrouter.ai/api/alpha/decisions"])
+            .args(["-H", &format!("Authorization: Bearer {or_key}")])
+            .args(["-H", "Content-Type: application/json", "-d", "@-"])
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
+            .spawn()
+        {
+            Ok(c) => c,
+            Err(e) => { last_err = e.to_string(); continue; }
+        };
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(payload.as_bytes());
+        }
+        let out = match child.wait_with_output() {
+            Ok(o) => o,
+            Err(e) => { last_err = e.to_string(); continue; }
+        };
+        if !out.status.success() {
+            last_err = String::from_utf8_lossy(&out.stderr).chars().take(120).collect();
+            std::thread::sleep(Duration::from_millis(600 * (attempt + 1)));
+            continue;
+        }
+        if let Ok(v) = serde_json::from_slice::<Value>(&out.stdout) {
+            if v.get("answers").is_some() {
+                return Ok(v["answers"].clone());
+            }
+        }
+        last_err = String::from_utf8_lossy(&out.stdout).chars().take(160).collect();
+        std::thread::sleep(Duration::from_millis(800 * (attempt + 1)));
+    }
+    Err(last_err)
+}
+
 /// Export N self-contained portable hard-scan shard directories (100% pure Rust)
-/// containing strictly >2%-error hard-scan cohorts (970 SROIE + 198 FUNSD + 1,832 DocLayNet = 3,000 docs)
+/// containing strictly >2%-error hard-scan cohorts (970 SROIE + 198 FUNSD + DocLayNet scans up to `total_docs`)
 /// so they can be distributed and executed in parallel across 3 physical VMs.
-pub fn prepare_hard_shards(volume: &Path, out_root: &Path, num_shards: usize) -> crate::store::Result<()> {
+pub fn prepare_hard_shards(volume: &Path, out_root: &Path, num_shards: usize, total_docs: usize) -> crate::store::Result<()> {
     let zf_file = File::open(volume.join(EXTRA_ZIP_REL))?;
     let zf_raw = ZipArchive::new(zf_file).map_err(|e| crate::RunError::Invalid(e.to_string()))?;
     let zf = Mutex::new(zf_raw);
@@ -1381,6 +1467,7 @@ pub fn prepare_hard_shards(volume: &Path, out_root: &Path, num_shards: usize) ->
     let col_idx = |name: &str| cols.iter().position(|&c| c == name).unwrap_or(0);
     let (i_id, i_src, i_sc, i_cp) = (col_idx("id"), col_idx("source"), col_idx("sidecar"), col_idx("curated_path"));
 
+    let dl_target = total_docs.saturating_sub(970 + 198);
     for line in lines {
         let line = line?;
         let parts: Vec<&str> = line.split('\t').collect();
@@ -1395,7 +1482,7 @@ pub fn prepare_hard_shards(volume: &Path, out_root: &Path, num_shards: usize) ->
         match src {
             "sroie" if sroie.len() < 970 => sroie.push(row()),
             "funsd" if funsd.len() < 198 => funsd.push(row()),
-            "doclaynet" if dl_scan.len() < 1832 => {
+            "doclaynet" if dl_scan.len() < dl_target => {
                 let k = parts[i_id].split_once("__").map(|x| x.1).unwrap_or(parts[i_id]);
                 if zf.lock().unwrap().index_for_name(&format!("JSON/{k}.json")).is_some() {
                     dl_scan.push(row());
@@ -1444,7 +1531,9 @@ pub fn prepare_hard_shards(volume: &Path, out_root: &Path, num_shards: usize) ->
 }
 
 /// Run a portable hard-scan shard on any physical cluster node (100% pure Rust)
-/// exercising the Dual-Lane (Primary Multimodal LLM + Calibrated Decision Arbiter) pipeline.
+/// exercising the TRUE Cross-Architecture Dual-Lane pipeline:
+///   Lane 1: Primary Multimodal LLM (Meta Muse / any configured VLM)
+///   Lane 2: Independent Multimodal Decision Model (e.g. Perplexity Decider V1.3 via OpenRouter Decisions)
 pub fn run_shard_hard_bench(
     shard_dir: &Path,
     key_file: &Path,
@@ -1452,8 +1541,17 @@ pub fn run_shard_hard_bench(
     workers: usize,
     rpm: usize,
     socks: &str,
+    decision_key_file: Option<&Path>,
+    decision_model: &str,
 ) -> crate::store::Result<()> {
     let key = fs::read_to_string(key_file)?.trim().to_string();
+    let dec_key = decision_key_file
+        .and_then(|p| fs::read_to_string(p).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let dec_limiter = Arc::new(RateLimiter::new(40));
+    let dec_calls = AtomicUsize::new(0);
+    let dec_fallbacks = AtomicUsize::new(0);
     let entries: Vec<ShardEntry> = serde_json::from_slice(&fs::read(shard_dir.join("manifest.json"))?)?;
     let mut sroie = Vec::new();
     let mut funsd = Vec::new();
@@ -1514,23 +1612,45 @@ pub fn run_shard_hard_bench(
                                 (Ok(t1), Ok(t2)) => {
                                     let j1 = parse_json_block(&t1);
                                     let j2 = parse_json_block(&t2);
+                                    // True Cross-Architecture Lane 2: call independent Multimodal Decision Model
+                                    // (e.g. Perplexity Decider V1.3) on each receipt image + candidate fields!
+                                    let mut dec_ans: [Option<Value>; 2] = [None, None];
+                                    if let Some(ref dk) = dec_key {
+                                        for (slot_i, (side, path)) in [("left", &pa), ("right", &pb)].into_iter().enumerate() {
+                                            let c_val = j1[side]["company"].as_str().unwrap_or("").trim();
+                                            let a_val = j1[side]["address"].as_str().unwrap_or("").trim();
+                                            let d_val = j1[side]["date"].as_str().unwrap_or("").trim();
+                                            let t_val = j1[side]["total"].as_str().unwrap_or("").trim();
+                                            if let Ok(b64_crop) = decode_and_pack_single(path, 1280, 86, &sem) {
+                                                dec_calls.fetch_add(1, Ordering::Relaxed);
+                                                match call_decision_model(&b64_crop, c_val, a_val, d_val, t_val, dk, decision_model, &dec_limiter) {
+                                                    Ok(ans) => { dec_ans[slot_i] = Some(ans); }
+                                                    Err(_) => { dec_fallbacks.fetch_add(1, Ordering::Relaxed); }
+                                                }
+                                            }
+                                        }
+                                    }
                                     let mut fg = fstats.lock().unwrap();
-                                    for (side, row) in [("left", a), ("right", b)] {
+                                    for (slot_i, (side, row)) in [("left", a), ("right", b)].into_iter().enumerate() {
                                         let ambig = j2[side]["ambiguous_entity"].as_bool().unwrap_or(false);
                                         let trunc = j2[side]["truncated_address"].as_bool().unwrap_or(false);
+                                        let da = dec_ans[slot_i].as_ref();
+                                        let da_ambig = da.and_then(|v| v["entity_ambiguous"]["noul"].as_f64());
                                         for f in ["company", "date", "address", "total"] {
                                             let g = row.entities[f].as_str().unwrap_or("").trim();
                                             if g.is_empty() { continue; }
                                             let v1 = j1[side][f].as_str().unwrap_or("").trim();
                                             let v2 = j2[side][f].as_str().unwrap_or("").trim();
-                                            let prob = j2[side][format!("{f}_prob")].as_f64();
+                                            let dec_p = da
+                                                .and_then(|v| v[format!("{f}_exact")]["noul"].as_f64())
+                                                .or_else(|| j2[side][format!("{f}_prob")].as_f64());
                                             let (ok, eq12) = match f {
                                                 "total" => (norm_num(v1) == norm_num(g), !v1.is_empty() && norm_num(v1) == norm_num(v2)),
                                                 "date" => (norm_date(v1) == norm_date(g), !v1.is_empty() && norm_date(v1) == norm_date(v2)),
                                                 _ => (norm_punct(v1) == norm_punct(g), !v1.is_empty() && norm_punct(v1) == norm_punct(v2)),
                                             };
                                             let (_, _, verified) = evaluate_scrc_v4_with_decision(
-                                                f, v1, v2, eq12, if eq12 { 2 } else { 1 }, eq12, ambig, trunc, prob, None,
+                                                f, v1, v2, eq12, if eq12 { 2 } else { 1 }, eq12, ambig, trunc, dec_p, da_ambig,
                                             );
                                             let st = fg.entry(format!("sroie:{f}")).or_default();
                                             st.n += 1;
@@ -1621,7 +1741,10 @@ pub fn run_shard_hard_bench(
         "completed_docs": d, "target_docs": total_target,
         "wall_s": (wall * 100.0).round() / 100.0,
         "s_per_page": (wall / d.max(1) as f64 * 10000.0).round() / 10000.0,
-        "calls": c, "peak_ram_gib": (peak_gib * 1000.0).round() / 1000.0,
+        "calls": c, "decision_model": decision_model,
+        "decision_calls": dec_calls.load(Ordering::Relaxed),
+        "decision_fallbacks": dec_fallbacks.load(Ordering::Relaxed),
+        "peak_ram_gib": (peak_gib * 1000.0).round() / 1000.0,
         "avg_vcpu": (avg_cpu * 1000.0).round() / 1000.0, "errors": er,
         "fields": fm, "transcripts": tm,
     });
