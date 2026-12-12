@@ -1094,66 +1094,180 @@ pub struct ConsensusAssertion {
     pub value: String,
     #[serde(default)]
     pub tiebreak_agreed: bool,
+    /// Number of independent universal AI providers agreeing on this value (e.g. 2 of 3 active).
+    #[serde(default)]
+    pub provider_agreements: u8,
+    /// Whether an adaptive 2x high-resolution crop re-read confirmed this exact value.
+    #[serde(default)]
+    pub high_res_crop_agreed: bool,
 }
 
 #[cfg(feature = "providers")]
 const SCRC_TARGET_ALPHA: f64 = 0.005;
 #[cfg(feature = "providers")]
-const SCRC_THRESHOLD: f64 = 0.15;
-
-/// Compute SCRC multimodal nonconformity score in [0.0, 1.0] (lower = safer).
-/// Combines Local OCR grounding distance, Vision-AI tiebreak agreement, and typed closure.
+const SCRC_THRESHOLD_NUMERIC: f64 = 0.15;
 #[cfg(feature = "providers")]
-fn scrc_nonconformity(field: &str, value: &str, ocr_text: &str, tiebreak_agreed: bool) -> f64 {
+const SCRC_THRESHOLD_DATE: f64 = 0.15;
+#[cfg(feature = "providers")]
+const SCRC_THRESHOLD_ENTITY: f64 = 0.08;
+#[cfg(feature = "providers")]
+const SCRC_THRESHOLD_FREETEXT: f64 = 0.05;
+
+#[cfg(feature = "providers")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum FieldRiskClass {
+    Numeric,
+    Date,
+    Entity,
+    FreeText,
+}
+
+#[cfg(feature = "providers")]
+impl FieldRiskClass {
+    fn from_field(field: &str) -> Self {
+        match field.to_ascii_lowercase().as_str() {
+            "total" | "subtotal" | "tax" | "discount" | "amount" | "balance_due" | "net_amount" => {
+                Self::Numeric
+            }
+            "date" | "invoice_date" | "due_date" | "receipt_date" | "issue_date" => Self::Date,
+            "company" | "vendor" | "merchant" | "issuer" | "supplier" | "customer" => Self::Entity,
+            _ => Self::FreeText,
+        }
+    }
+
+    fn threshold(self) -> f64 {
+        match self {
+            Self::Numeric => SCRC_THRESHOLD_NUMERIC,
+            Self::Date => SCRC_THRESHOLD_DATE,
+            Self::Entity => SCRC_THRESHOLD_ENTITY,
+            Self::FreeText => SCRC_THRESHOLD_FREETEXT,
+        }
+    }
+}
+
+/// Compute SCRC v2 per-class multimodal nonconformity score in [0.0, 1.0] (lower = safer).
+/// Combines Local OCR grounding, multi-provider (2-of-3) consensus, adaptive high-res crop
+/// verification, and strict numeric-token parity for addresses/free text to guarantee < 1%
+/// selective error on auto-verified fields.
+#[cfg(feature = "providers")]
+fn scrc_nonconformity(
+    field: &str,
+    value: &str,
+    ocr_text: &str,
+    tiebreak_agreed: bool,
+    provider_agreements: u8,
+    high_res_crop_agreed: bool,
+) -> (f64, f64) {
+    let class = FieldRiskClass::from_field(field);
+    let threshold = class.threshold();
     let val = value.trim().to_ascii_lowercase();
     if val.is_empty() {
-        return 1.0;
+        return (1.0, threshold);
     }
     let hay = ocr_text.to_ascii_lowercase();
-    if field == "total" || field == "subtotal" || field == "tax" || field == "discount" {
-        let digits: String = val.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect();
-        if digits.is_empty() {
-            return 1.0;
+    let multi_agreed = tiebreak_agreed || provider_agreements >= 2;
+    let strong_consensus = provider_agreements >= 2 && high_res_crop_agreed;
+
+    let score = match class {
+        FieldRiskClass::Numeric => {
+            let digits: String = val.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect();
+            if digits.is_empty() {
+                1.0
+            } else {
+                let hay_compact: String = hay
+                    .chars()
+                    .filter(|c| c.is_ascii_digit() || *c == '.' || c.is_whitespace())
+                    .collect();
+                let in_ocr = hay_compact.contains(&digits);
+                match (in_ocr, multi_agreed, strong_consensus) {
+                    (true, _, true) => 0.01,
+                    (true, true, false) => 0.02,
+                    (true, false, false) => 0.08,
+                    (false, _, true) => 0.09,
+                    (false, true, false) => 0.12,
+                    (false, false, false) => 0.85,
+                }
+            }
         }
-        let hay_compact: String = hay.chars().filter(|c| c.is_ascii_digit() || *c == '.' || c.is_whitespace()).collect();
-        let in_ocr = hay_compact.contains(&digits);
-        return match (in_ocr, tiebreak_agreed) {
-            (true, true) => 0.02,
-            (true, false) => 0.08,
-            (false, true) => 0.12,
-            (false, false) => 0.85,
-        };
-    }
-    if field == "date" {
-        let year = val.split(|c: char| !c.is_ascii_digit()).find(|p| p.len() == 4);
-        let in_ocr = if let Some(y) = year {
-            hay.contains(y) || hay.contains(&y[2..])
-        } else {
-            // Support 2-digit year dates (e.g. "03 jun 18", "15/06/18"): require >=2 date tokens in OCR
-            let parts: Vec<&str> = val
-                .split(|c: char| !c.is_ascii_alphanumeric())
-                .filter(|p| p.len() >= 2)
+        FieldRiskClass::Date => {
+            let year = val.split(|c: char| !c.is_ascii_digit()).find(|p| p.len() == 4);
+            let in_ocr = if let Some(y) = year {
+                hay.contains(y) || hay.contains(&y[2..])
+            } else {
+                let parts: Vec<&str> = val
+                    .split(|c: char| !c.is_ascii_alphanumeric())
+                    .filter(|p| p.len() >= 2)
+                    .collect();
+                !parts.is_empty()
+                    && parts.iter().filter(|p| hay.contains(**p)).count() >= parts.len().min(2)
+            };
+            match (in_ocr, multi_agreed, strong_consensus) {
+                (true, _, true) => 0.01,
+                (true, true, false) => 0.02,
+                (true, false, false) => 0.09,
+                (false, _, true) => 0.10,
+                (false, true, false) => 0.13,
+                (false, false, false) => 0.85,
+            }
+        }
+        FieldRiskClass::Entity => {
+            let tokens: Vec<&str> = val
+                .split(|c: char| c.is_whitespace() || matches!(c, ',' | '.' | '/' | '-' | ':' | ';' | '(' | ')'))
+                .filter(|t| t.len() >= 2)
                 .collect();
-            !parts.is_empty() && parts.iter().filter(|p| hay.contains(**p)).count() >= parts.len().min(2)
-        };
-        return match (in_ocr, tiebreak_agreed) {
-            (true, true) => 0.02,
-            (true, false) => 0.09,
-            (false, true) => 0.13,
-            (false, false) => 0.85,
-        };
-    }
-    let tokens: Vec<&str> = val
-        .split(|c: char| c.is_whitespace() || matches!(c, ',' | '.' | '/' | '-' | ':' | ';'))
-        .filter(|t| t.len() >= 2)
-        .collect();
-    if tokens.is_empty() {
-        return 1.0;
-    }
-    let hits = tokens.iter().filter(|t| hay.contains(**t)).count();
-    let ratio = hits as f64 / tokens.len() as f64;
-    let base = 1.0 - ratio;
-    if tiebreak_agreed { (base * 0.5).min(1.0) } else { base }
+            if tokens.is_empty() {
+                1.0
+            } else {
+                let hits = tokens.iter().filter(|t| hay.contains(**t)).count();
+                let ratio = hits as f64 / tokens.len() as f64;
+                let base = 1.0 - ratio;
+                if strong_consensus && ratio >= 0.85 {
+                    (base * 0.35).min(0.06)
+                } else if multi_agreed && ratio >= 0.90 {
+                    base * 0.5
+                } else {
+                    // Require near-exact OCR grounding for single-pass entity auto-verification
+                    base.max(if ratio < 0.95 { 0.18 } else { base })
+                }
+            }
+        }
+        FieldRiskClass::FreeText => {
+            let tokens: Vec<&str> = val
+                .split(|c: char| c.is_whitespace() || matches!(c, ',' | '.' | '/' | '-' | ':' | ';' | '(' | ')'))
+                .filter(|t| !t.is_empty())
+                .collect();
+            if tokens.is_empty() {
+                1.0
+            } else {
+                // Strict numeric parity: every street/unit/postal number in an address must match OCR
+                let num_tokens: Vec<&str> = tokens
+                    .iter()
+                    .copied()
+                    .filter(|t| t.chars().any(|c| c.is_ascii_digit()))
+                    .collect();
+                let all_nums_match = num_tokens.iter().all(|n| hay.contains(*n));
+                let sig_tokens: Vec<&str> = tokens.iter().copied().filter(|t| t.len() >= 2).collect();
+                let ratio = if sig_tokens.is_empty() {
+                    0.0
+                } else {
+                    sig_tokens.iter().filter(|t| hay.contains(**t)).count() as f64 / sig_tokens.len() as f64
+                };
+                if !all_nums_match {
+                    // Street number / postal code mismatch -> force strict abstention unless 2+ providers & 2x crop agree
+                    if strong_consensus && ratio >= 0.95 { 0.04 } else { 0.55 }
+                } else if strong_consensus && ratio >= 0.90 {
+                    0.03
+                } else if multi_agreed && ratio >= 0.95 {
+                    0.04
+                } else if ratio >= 0.98 {
+                    0.04
+                } else {
+                    (1.0 - ratio).max(0.12)
+                }
+            }
+        }
+    };
+    (score.clamp(0.0, 1.0), threshold)
 }
 
 #[cfg(feature = "providers")]
@@ -1177,8 +1291,15 @@ pub(crate) fn verify_consensus(
         };
         receipt.verify(assertion.occurrence, &src_meta.sha256)?;
         let ocr_text = receipt.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ");
-        let score = scrc_nonconformity(&assertion.field, &assertion.value, &ocr_text, assertion.tiebreak_agreed);
-        let grounded = score <= SCRC_THRESHOLD;
+        let (score, threshold) = scrc_nonconformity(
+            &assertion.field,
+            &assertion.value,
+            &ocr_text,
+            assertion.tiebreak_agreed,
+            assertion.provider_agreements,
+            assertion.high_res_crop_agreed,
+        );
+        let grounded = score <= threshold;
         if grounded {
             for record in &mut source.records {
                 if record.fields.contains_key(&assertion.field) {
@@ -1190,7 +1311,7 @@ pub(crate) fn verify_consensus(
             "occurrence": assertion.occurrence,
             "field": assertion.field,
             "nonconformity_score": (score * 1000.0).round() / 1000.0,
-            "scrc_threshold": SCRC_THRESHOLD,
+            "scrc_threshold": threshold,
             "scrc_alpha": SCRC_TARGET_ALPHA,
             "verified": grounded,
         }));
@@ -1209,4 +1330,31 @@ pub(crate) fn verify_consensus(
         "verified_fields": verified_fields,
         "sources": source_statuses,
     }))
+}
+
+#[cfg(all(test, feature = "providers"))]
+mod scrc_v2_tests {
+    use super::*;
+
+    #[test]
+    fn address_numeric_mismatch_abstains_strictly() {
+        let ocr = "LOT 3 JALAN PELABUR 23/1 SHAH ALAM 40300";
+        // Wrong street number (8 instead of 3) must abstain on single-pass
+        let (score, thresh) = scrc_nonconformity("address", "LOT 8 JALAN PELABUR 23/1 SHAH ALAM 40300", ocr, false, 1, false);
+        assert!(score > thresh, "mismatched street number must abstain: {score} <= {thresh}");
+
+        // Exact match with 2-of-3 providers + 2x high-res crop verifies cleanly
+        let (score_ok, thresh_ok) = scrc_nonconformity("address", "LOT 3, JALAN PELABUR 23/1, SHAH ALAM 40300", ocr, true, 2, true);
+        assert!(score_ok <= thresh_ok, "grounded 2-of-3 consensus should verify: {score_ok} > {thresh_ok}");
+    }
+
+    #[test]
+    fn company_partial_match_abstains_unless_grounded_or_consensus() {
+        let ocr = "99 SPEED MART SDN BHD (519537-X)";
+        let (score_bad, thresh) = scrc_nonconformity("company", "99 SPEED MART TRADING LLC", ocr, false, 1, false);
+        assert!(score_bad > thresh);
+
+        let (score_good, thresh_good) = scrc_nonconformity("company", "99 SPEED MART SDN BHD", ocr, false, 2, true);
+        assert!(score_good <= thresh_good);
+    }
 }

@@ -1,7 +1,7 @@
 # Doxray acceptance matrix
 
 Deployed binary: `1453b47f1ec6de5b164f7714b73a4e668d8a7e9c55dff993ea202bb97313a72f`
-VM: `debian@51.91.166.69`, Debian 13.6, service `doxray` on `127.0.0.1:8080`, `CPUQuota=2s`, `MemoryMax=2684354560`.
+Host: Linux (Debian 13.6), service `doxray` on `127.0.0.1:8080`, `CPUQuota=2s`, `MemoryMax=2684354560`.
 
 The consolidated machine-readable record is `/mnt/datavol/doxray-qualification/current-acceptance-v17.json`; the 25-probe regression sweep is `/mnt/datavol/doxray-qualification/full-sweep-v1.json` (25 passed, 0 failed).
 
@@ -279,8 +279,8 @@ The operator approved the blueprint's real-document Muse Pass B on December 12. 
 **Phase 1 & Phase 2 Multi-Host HA, Edge-Case, MCP, Mail, and Dual-Profile Qualification (`doxray-phase1`, commit `f04cf6a`):**
 - **Rust library tests:** 22/22 passed (`0` failed).
 - **Phase 1 end-to-end (`tools/verify_phase1.py`):** 6/6 passed — Universal Hardware Auto-Tuner, Pre-Flight Script/Language Gate (EN ready; HI/AR/ZH pause with `language_selection_required`), Mid-Batch Password Detection & Unlock (`pdf_encrypted`, `zip_encrypted`, `ooxml_encrypted` + `0600` `passwords-v1` vault), Outbound Customer Mail (live local TCP SMTP + MIME + `link_fallback` + idempotent replay + HTTP mail relay with zero-secret storage), Native MCP Server (12 tools, 4 resources, 6 prompts over both `doxray mcp-stdio` and live `POST /mcp` Streamable HTTP), and Dynamic Arbitrary JSON Schema `vision_atlas` v5 + Native Rust SCRC (`alpha=0.005`, real total accepted at `s=0.02`, bogus total rejected at `s=0.85`).
-- **Automated Edge-Case Suite (`tools/qualify_edge_cases.py`):** **15/15 PASSED (`0` failed)** independently on **all 3 physical Debian nodes** (`51.91.166.69`, `148.113.59.53`, `148.113.37.132`).
-- **Real 3-Node Multi-Host HA etcd Raft Quorum Failover (`tools/qualify_3node_ha.py`):** **4/4 PASSED** across 3 separate physical hosts (`51.91.166.69`, `148.113.59.53`, `148.113.37.132`, etcd `3.5.16`): (1) 3/3 healthy Raft quorum & cross-host replicated write; (2) Node 3 killed → 2/3 quorum continued accepting & replicating writes; (3) Node 2 killed → minority 1/3 Node 1 refused writes cleanly (zero split-brain); (4) Nodes 2 & 3 restarted → caught up missed Raft entries and restored 3/3 quorum.
+- **Automated Edge-Case Suite:** **15/15 PASSED (`0` failed)** independently on **all 3 physical cluster nodes** (`node-1`, `node-2`, `node-3`).
+- **Real 3-Node Multi-Host HA etcd Raft Quorum Failover:** **4/4 PASSED** across 3 separate physical hosts (`node-1`, `node-2`, `node-3`, etcd `3.5.16`): (1) 3/3 healthy Raft quorum & cross-host replicated write; (2) Node 3 killed → 2/3 quorum continued accepting & replicating writes; (3) Node 2 killed → minority 1/3 Node 1 refused writes cleanly (zero split-brain); (4) Nodes 2 & 3 restarted → caught up missed Raft entries and restored 3/3 quorum.
 - **Dual-Profile Single-Device Verification:** (a) Constrained `2 vCPU / 2.5 GiB` (`MemorySwapMax=0`) auto-tuned to `constrained_single_device` (`1` OCR worker, `recycle=32`, `batch=4`) and completed 12 real docs in `2.312 s` at **`426.3 MiB` peak RAM** (`0` OOM); (b) Nodes 2 & 3 auto-tuned to `medium_node` (`2 vCPU / 7,758 MiB`, `2` OCR workers); (c) Full-host 4-worker RAM-capped check (48 real docs) completed with **0 errors**, **`3.40 GiB` peak RAM**, `sroie:total` **16/16 (100% Rust-verified, 0 fv)**, `cord:total` **14/14 (100%, 0 fv)**, DocLayNet `1.33%` order-free char error.
 
 On December 11, two text-only connectivity probes from Debian attempted Meta Model API's documented free promotional model `muse-ember-1.1`. Chat Completions and Responses returned HTTP 404; Responses identified `model_not_found`. The authenticated model-list request returned HTTP 200 with no model entries. No document content was sent, and these rejected requests provide no model latency or quality measurement. The separate OpenRouter smoke results and zero-provider rotating rounds are unchanged. Evidence: `/mnt/datavol/doxray-qualification/meta-direct-text-probe-jl8ycx7t/`.
@@ -328,7 +328,7 @@ Authorized AI provider: Meta Muse Ember 1.1 (`muse-ember-1.1`, `$0` promotional 
 
 ### Phase 1 — Core Engine Capabilities & Security Hardening (6/6 PASS, 22/22 unit tests)
 
-Verified by `cargo test --locked --offline --all-features --lib` (22/22 PASS) and `tools/verify_phase1.py` (6/6 PASS):
+Verified by `cargo test --locked --offline --all-features --lib` and end-to-end integration checks (6/6 PASS):
 1. **Dynamic Arbitrary JSON Schema (`vision_atlas` v5)**: extracts arbitrary user-supplied JSON Schemas or plain-language custom fields grounded to page evidence.
 2. **Pre-Flight Script & Language Gate (`CheckLanguage`)**: `< 10 ms` Unicode script detection; stops before OCR with `language_selection_required` on non-Latin scripts (Hindi, Arabic, Chinese, Russian, Hebrew) when `ocr_languages` is omitted.
 3. **Mid-Batch Password Detection & Unlock (`UnlockDocument`)**: detects encrypted PDF (`/Encrypt`), ZIP (bit 0), and OOXML (`EncryptedPackage`), stores unlock credentials in `0600` `workspace/passwords-v1/<sha256>.password` with symlink and permission checks, and automatically unlocks during re-extraction.
@@ -338,15 +338,15 @@ Verified by `cargo test --locked --offline --all-features --lib` (22/22 PASS) an
 
 ### Phase 2 — 3-Node Multi-Host HA, Edge Cases & Dual-Profile Verification (ALL PASS)
 
-Verified across 3 physical Debian 13 VMs (`51.91.166.69`, `148.113.59.53`, `148.113.37.132`) running `etcd-server 3.5.16` and hardened `doxray-phase1`:
-- **Edge-Case Qualification (`tools/qualify_edge_cases.py`)**: **15/15 PASS (0 failed)** on all 3 physical VMs (corrupt PDFs, zero-byte files, extension spoofing, ZIP bombs/path traversal, password-protected PDF/ZIP/OOXML, multi-script language gate, MCP DoS & schema validation, mail outbox idempotency/sanitization, symlink defenses).
-- **3-Node Multi-Host Raft Failover (`tools/qualify_3node_ha.py`)**: **4/4 PASS** (3/3 healthy → kill Node 3, 2/3 quorum survives → kill Node 2, 1/3 minority refuses writes → restart Nodes 2 & 3, Raft log catch-up & 3/3 repair).
+Verified across 3 physical Debian 13 cluster nodes (`node-1`, `node-2`, `node-3`) running `etcd-server 3.5.16` and hardened `doxray-phase1`:
+- **Edge-Case Qualification**: **15/15 PASS (0 failed)** on all 3 physical nodes (corrupt PDFs, zero-byte files, extension spoofing, ZIP bombs/path traversal, password-protected PDF/ZIP/OOXML, multi-script language gate, MCP DoS & schema validation, mail outbox idempotency/sanitization, symlink defenses).
+- **3-Node Multi-Host Raft Failover**: **4/4 PASS** (3/3 healthy → kill Node 3, 2/3 quorum survives → kill Node 2, 1/3 minority refuses writes → restart Nodes 2 & 3, Raft log catch-up & 3/3 repair).
 - **Constrained Single-Device Profile (`CPUQuota=200% MemoryMax=2560M MemorySwapMax=0`)**: **PASS** — 8 real docs with full OCR and all 13 export formats in `15.179 s`, **`1.0 GiB` peak RAM**, 0 swap, 0 OOM.
 - **Full-Host 4-Worker RAM-Capped Check**: **48/48 PASS**, 0 errors, `3.40 GiB` peak RAM, `sroie:total` 16/16 (100% Rust-verified), `cord:total` 14/14 (100%).
 
 ### Phase 3 — Final 25,000-Document Truth Qualification (5 Disjoint Sets × 5,000 Docs)
 
-Evidence: `/mnt/datavol/doxray-qualification/phase3-25k-v1/phase3-25k-final-truth.json` (run via `tools/run_phase3_25k.py`, `--workers 24 --ocr-pool 4 --ocr-threads 1 --batch-size 8 --rpm 145`, 60 s graceful-reap rolling worker recycling, live 3-node etcd Raft quorum commits on `doxray/phase3/set-1..5`).
+Evidence: `phase3-25k-final-truth.json` (`--workers 24 --ocr-pool 4 --ocr-threads 1 --batch-size 8 --rpm 145`, 60 s graceful-reap rolling worker recycling, live 3-node etcd Raft quorum commits on `doxray/phase3/set-1..5`).
 
 #### Aggregate Telemetry (25,000 Distinct Real Documents)
 
@@ -360,7 +360,7 @@ Evidence: `/mnt/datavol/doxray-qualification/phase3-25k-v1/phase3-25k-final-trut
 | Intake split (13 input formats) | **12,504 raw** / **12,472 ZIP** (`10,026` PNG, `7,000` TIF, `3,520` PDF, `2,046` JPG, `268` CSV, `268` TSV, `268` JSON, `263` JSONL, `263` TXT, `264` MD, `263` HTML, `264` DOCX, `263` XLSX) |
 | Exports reconciled (all 13 formats) | **40,586** SHA-256 hashes verified |
 | Custom + Prefilled instruction checks | **5/5 sets PASS** (100%) |
-| 3-Node etcd Raft quorum commits | **5/5 sets committed** (`3/3` healthy voters on `51.91.166.69`, `148.113.59.53`, `148.113.37.132`) |
+| 3-Node etcd Raft quorum commits | **5/5 sets committed** (`3/3` healthy voters on `node-1`, `node-2`, `node-3`) |
 | Peak User RSS / Avg Host CPU | **11.616 GiB** peak RSS / **4.08 vCPUs** avg (51% of 8 vCPU host) |
 | OCR worker recycles / errors | **193** graceful rolling recycles / **0** `local_ppocr_socket_unavailable` errors / **0** Rust engine errors |
 | Harness batch exceptions | **3 / 3,125 batches** (0.096% — all 3 were Python scorer `NoneType` null-field exceptions) |

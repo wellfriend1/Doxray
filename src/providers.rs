@@ -1,11 +1,12 @@
 //! Explicit API-only recognition, extraction and decision assistance. No
 //! provider result can bypass the native workflow's evidence checks.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use ocr_models::adapters::{
@@ -46,6 +47,174 @@ const MAX_OUTPUT: u32 = 2048;
 const MAX_CONFIGURED_OUTPUT: u32 = 8192;
 pub(crate) const MAX_IMAGE_EDGE: u32 = 1568;
 pub(crate) const MAX_RASTER_READ_FRAMES: u32 = 64;
+/// Maximum simultaneous active universal AI providers per task (local or cloud).
+pub const MAX_ACTIVE_PROVIDERS: usize = 3;
+/// Maximum ordered automatic fallback providers per task (local or cloud).
+pub const MAX_FALLBACK_PROVIDERS: usize = 10;
+const CIRCUIT_BREAKER_THRESHOLD: u32 = 3;
+const CIRCUIT_BREAKER_COOLDOWN: Duration = Duration::from_secs(30);
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoadBalanceStrategy {
+    #[default]
+    RoundRobin,
+    Weighted,
+    LeastLatency,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoutePool {
+    /// Up to 3 simultaneous active universal AI endpoints (any mix of local or cloud).
+    pub active: Vec<String>,
+    /// Optional per-active-endpoint load-balancing weights (defaults to 1 each).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weights: Vec<u32>,
+    /// Load-balancing policy across the active endpoints.
+    #[serde(default)]
+    pub strategy: LoadBalanceStrategy,
+    /// Up to 10 ordered automatic fallback endpoints (any mix of local or cloud).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fallbacks: Vec<String>,
+    /// Optional multi-provider consensus quorum (e.g. 2 of 3 active providers).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consensus_quorum: Option<usize>,
+}
+
+#[derive(Clone, Debug, Default)]
+struct EndpointHealth {
+    consecutive_failures: u32,
+    opened_at: Option<Instant>,
+    ewma_latency_us: u64,
+}
+
+impl EndpointHealth {
+    fn is_circuit_open(&self, now: Instant) -> bool {
+        self.consecutive_failures >= CIRCUIT_BREAKER_THRESHOLD
+            && self
+                .opened_at
+                .is_some_and(|opened| now.saturating_duration_since(opened) < CIRCUIT_BREAKER_COOLDOWN)
+    }
+
+    fn record_success(&mut self, latency_us: u64) {
+        self.consecutive_failures = 0;
+        self.opened_at = None;
+        self.ewma_latency_us = if self.ewma_latency_us == 0 {
+            latency_us
+        } else {
+            (self.ewma_latency_us * 3 + latency_us) / 4
+        };
+    }
+
+    fn record_failure(&mut self, now: Instant) {
+        self.consecutive_failures = self.consecutive_failures.saturating_add(1);
+        if self.consecutive_failures >= CIRCUIT_BREAKER_THRESHOLD {
+            self.opened_at = Some(now);
+        }
+    }
+}
+
+struct RouterState {
+    rr_counter: AtomicU64,
+    health: Mutex<BTreeMap<String, EndpointHealth>>,
+}
+
+impl RouterState {
+    fn new() -> Self {
+        Self {
+            rr_counter: AtomicU64::new(0),
+            health: Mutex::new(BTreeMap::new()),
+        }
+    }
+
+    fn global() -> &'static Self {
+        static STATE: OnceLock<RouterState> = OnceLock::new();
+        STATE.get_or_init(RouterState::new)
+    }
+
+    fn order_pool<'a>(&self, pool: &'a RoutePool) -> Vec<&'a str> {
+        let now = Instant::now();
+        let health = self.health.lock().unwrap_or_else(|e| e.into_inner());
+        let tick = self.rr_counter.fetch_add(1, Ordering::Relaxed) as usize;
+        let active_len = pool.active.len();
+        let mut active_indices: Vec<usize> = (0..active_len).collect();
+
+        if active_len > 1 {
+            match pool.strategy {
+                LoadBalanceStrategy::RoundRobin => {
+                    let start = tick % active_len;
+                    active_indices.rotate_left(start);
+                }
+                LoadBalanceStrategy::Weighted => {
+                    let weights: Vec<usize> = (0..active_len)
+                        .map(|i| pool.weights.get(i).copied().unwrap_or(1).max(1) as usize)
+                        .collect();
+                    let total_weight: usize = weights.iter().sum();
+                    let mut slot = tick % total_weight.max(1);
+                    let mut start = 0;
+                    for (i, &w) in weights.iter().enumerate() {
+                        if slot < w {
+                            start = i;
+                            break;
+                        }
+                        slot -= w;
+                    }
+                    active_indices.rotate_left(start);
+                }
+                LoadBalanceStrategy::LeastLatency => {
+                    active_indices.sort_by_key(|&i| {
+                        health
+                            .get(&pool.active[i])
+                            .map(|h| h.ewma_latency_us)
+                            .unwrap_or(0)
+                    });
+                }
+            }
+        }
+
+        let mut healthy = Vec::with_capacity(active_len + pool.fallbacks.len());
+        let mut circuit_open = Vec::new();
+        for idx in active_indices {
+            let name = pool.active[idx].as_str();
+            if health.get(name).is_some_and(|h| h.is_circuit_open(now)) {
+                circuit_open.push(name);
+            } else {
+                healthy.push(name);
+            }
+        }
+        for fb in &pool.fallbacks {
+            let name = fb.as_str();
+            if health.get(name).is_some_and(|h| h.is_circuit_open(now)) {
+                circuit_open.push(name);
+            } else {
+                healthy.push(name);
+            }
+        }
+        healthy.extend(circuit_open);
+        healthy
+    }
+
+    fn record_success(&self, endpoint: &str, latency_us: u64) {
+        if let Ok(mut health) = self.health.lock() {
+            health.entry(endpoint.to_string()).or_default().record_success(latency_us);
+        }
+    }
+
+    fn record_failure(&self, endpoint: &str) {
+        if let Ok(mut health) = self.health.lock() {
+            health.entry(endpoint.to_string()).or_default().record_failure(Instant::now());
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct FallbackAttempt {
+    route: String,
+    model: String,
+    reason: Option<&'static str>,
+    provider_wall_micros: u64,
+}
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -180,6 +349,10 @@ pub(crate) struct Config {
     pub(crate) requests_per_minute: usize,
     endpoints: BTreeMap<String, Endpoint>,
     routes: BTreeMap<Task, String>,
+    /// Optional multi-provider load-balanced pools (up to 3 simultaneous active
+    /// universal AI endpoints + up to 10 automatic ordered fallback endpoints).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    route_pools: BTreeMap<Task, RoutePool>,
     // Explicit source occurrences approved for this task's egress. A new
     // replacement occurrence requires fresh authorization.
     pub(crate) allowed: BTreeMap<Task, Vec<u64>>,
@@ -240,6 +413,8 @@ struct Candidate {
     input_locator: Value,
     #[serde(skip_serializing_if = "Option::is_none")]
     vision_timing: Option<VisionTiming>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    failover_attempts: Vec<FallbackAttempt>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -442,15 +617,17 @@ pub(crate) fn call_with_budget(
     task: Task,
     require_planning_route: bool,
     prepare: impl FnOnce(&[u64]) -> Result<PreparedRequest>,
-    validate: impl FnOnce(&Value, &Value) -> Option<Value>,
+    validate: impl Fn(&Value, &Value) -> Option<Value>,
 ) -> Result<Value> {
     check_key(key)?;
     let _source_use = workspace.retain_sources_during_call()?;
     let (path, config) = approved_config(workspace, service)?;
-    if task == Task::Planning && require_planning_route && !config.routes.contains_key(&Task::Planning) {
+    let has_planning = config.routes.contains_key(&Task::Planning)
+        || config.route_pools.contains_key(&Task::Planning);
+    if task == Task::Planning && require_planning_route && !has_planning {
         return Err(RunError::Conflict("planning requires an explicitly authorized planning route".into()));
     }
-    let task = if task == Task::Planning && !config.routes.contains_key(&Task::Planning) {
+    let task = if task == Task::Planning && !has_planning {
         // Keep existing Chat Completions policies and idempotency keys readable.
         let (_, endpoint) = route(&config, Task::Decision)?;
         if endpoint.api == Api::OpenrouterDecisions {
@@ -462,7 +639,8 @@ pub(crate) fn call_with_budget(
     } else {
         task
     };
-    let (name, endpoint) = route(&config, task)?;
+    let chain = route_chain(&config, task)?;
+    let (name, endpoint) = chain[0];
     let allowed = allowed_for(service, &config, task);
     let prepare_clock = matches!(task, Task::Vision | Task::VisionAtlas).then(Instant::now);
     let PreparedRequest {
@@ -551,21 +729,19 @@ pub(crate) fn call_with_budget(
             return Ok(prior);
         }
         check_complete_raster(&render_omissions)?;
-        let (engine, step) = adapter(name, endpoint, &request)?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
         binding.reserve(&config, &reservation)?;
-        let candidate = receive(
+        let candidate = receive_with_failover(
             &runtime,
-            &engine,
-            &step,
+            &chain,
             request,
             locator,
-            endpoint,
             reservation,
             preparation_wall_micros,
-            validate,
+            local_only,
+            &validate,
         );
         let value = serde_json::to_value(&candidate)?;
         binding.settle(&key_hash, &value, candidate.charged_micro_usd)?;
@@ -615,21 +791,19 @@ pub(crate) fn call_with_budget(
     if usage.minute >= config.requests_per_minute {
         return Err(io::Error::new(io::ErrorKind::WouldBlock, "awaiting_provider_rate").into());
     }
-    let (engine, step) = adapter(name, endpoint, &request)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
     write_json_new(&reservation_path, &reservation)?;
-    let candidate = receive(
+    let candidate = receive_with_failover(
         &runtime,
-        &engine,
-        &step,
+        &chain,
         request,
         locator,
-        endpoint,
         reservation,
         preparation_wall_micros,
-        validate,
+        local_only,
+        &validate,
     );
     let value = serde_json::to_value(&candidate)?;
     write_json_new(&result_path, &candidate)?;
@@ -651,6 +825,96 @@ pub(crate) fn check_complete_raster(omissions: &RenderOmissions) -> Result<()> {
         return Err(RunError::Invalid(reason));
     }
     Ok(())
+}
+
+fn receive_with_failover(
+    runtime: &tokio::runtime::Runtime,
+    chain: &[(&str, &Endpoint)],
+    request: ModelRequest,
+    locator: Value,
+    reservation: Reservation,
+    preparation_wall_micros: Option<u64>,
+    local_only: bool,
+    validate: &impl Fn(&Value, &Value) -> Option<Value>,
+) -> Candidate {
+    let router = RouterState::global();
+    let mut attempts = Vec::new();
+    let mut last_candidate: Option<Candidate> = None;
+
+    for &(ep_name, endpoint) in chain {
+        if local_only && !local_free_endpoint(endpoint) {
+            continue;
+        }
+        let mut attempt_req = request.clone();
+        attempt_req.max_output_tokens = endpoint.output_limit();
+        let mut attempt_res = reservation.clone();
+        attempt_res.route = ep_name.to_string();
+
+        let attempt_clock = Instant::now();
+        let candidate = match adapter(ep_name, endpoint, &attempt_req) {
+            Ok((engine, step)) => receive(
+                runtime,
+                &engine,
+                &step,
+                attempt_req,
+                locator.clone(),
+                endpoint,
+                attempt_res,
+                preparation_wall_micros,
+                validate,
+            ),
+            Err(_) => Candidate {
+                request_id: attempt_res.id,
+                route: attempt_res.route,
+                model: endpoint.model.clone(),
+                prompt_version: request.prompt_version.clone(),
+                provisional: true,
+                usage: None,
+                charged_micro_usd: Some(0),
+                result: None,
+                reason: Some("provider_adapter_init_failed"),
+                input_locator: locator.clone(),
+                vision_timing: None,
+                failover_attempts: Vec::new(),
+            },
+        };
+        let wall_us = elapsed_micros(attempt_clock);
+        attempts.push(FallbackAttempt {
+            route: ep_name.to_string(),
+            model: endpoint.model.clone(),
+            reason: candidate.reason,
+            provider_wall_micros: wall_us,
+        });
+        if candidate.result.is_some() {
+            router.record_success(ep_name, wall_us);
+            let mut winner = candidate;
+            if attempts.len() > 1 {
+                winner.failover_attempts = attempts;
+            }
+            return winner;
+        }
+        router.record_failure(ep_name);
+        last_candidate = Some(candidate);
+    }
+
+    let mut failed = last_candidate.unwrap_or_else(|| Candidate {
+        request_id: reservation.id,
+        route: reservation.route,
+        model: String::new(),
+        prompt_version: request.prompt_version,
+        provisional: true,
+        usage: None,
+        charged_micro_usd: Some(0),
+        result: None,
+        reason: Some("all_fallback_providers_exhausted"),
+        input_locator: locator,
+        vision_timing: None,
+        failover_attempts: Vec::new(),
+    });
+    if attempts.len() > 1 {
+        failed.failover_attempts = attempts;
+    }
+    failed
 }
 
 fn receive(
@@ -679,6 +943,7 @@ fn receive(
         reason: None,
         input_locator: locator,
         vision_timing: None,
+        failover_attempts: Vec::new(),
     };
     if check_pricing(endpoint).is_err() {
         candidate.charged_micro_usd = Some(0);
@@ -836,6 +1101,27 @@ fn approved_config(workspace: &Workspace, service: &Service<'_>) -> Result<(Path
 }
 
 fn route(config: &Config, task: Task) -> Result<(&str, &Endpoint)> {
+    let chain = route_chain(config, task)?;
+    Ok(chain[0])
+}
+
+/// Resolve the load-balanced active endpoints (up to 3 simultaneous universal AI
+/// providers) followed by up to 10 automatic fallback endpoints for `task`.
+fn route_chain(config: &Config, task: Task) -> Result<Vec<(&str, &Endpoint)>> {
+    if let Some(pool) = config.route_pools.get(&task) {
+        let ordered = RouterState::global().order_pool(pool);
+        let mut chain = Vec::with_capacity(ordered.len());
+        for name in ordered {
+            let endpoint = config
+                .endpoints
+                .get(name)
+                .ok_or_else(|| RunError::Invalid("API route pool selects an unknown endpoint".into()))?;
+            chain.push((name, endpoint));
+        }
+        if !chain.is_empty() {
+            return Ok(chain);
+        }
+    }
     let name = config
         .routes
         .get(&task)
@@ -844,7 +1130,51 @@ fn route(config: &Config, task: Task) -> Result<(&str, &Endpoint)> {
         .endpoints
         .get(name)
         .ok_or_else(|| RunError::Invalid("API route selects an unknown endpoint".into()))?;
-    Ok((name, endpoint))
+    Ok(vec![(name.as_str(), endpoint)])
+}
+
+fn validate_route_pools(config: &Config) -> Result<()> {
+    for (task, pool) in &config.route_pools {
+        if pool.active.is_empty() || pool.active.len() > MAX_ACTIVE_PROVIDERS {
+            return Err(RunError::Invalid(format!(
+                "route pool for {task:?} must configure between 1 and {MAX_ACTIVE_PROVIDERS} active providers"
+            )));
+        }
+        if pool.fallbacks.len() > MAX_FALLBACK_PROVIDERS {
+            return Err(RunError::Invalid(format!(
+                "route pool for {task:?} exceeds the maximum of {MAX_FALLBACK_PROVIDERS} fallback providers"
+            )));
+        }
+        let mut seen_active = BTreeSet::new();
+        for name in &pool.active {
+            if !seen_active.insert(name.as_str()) {
+                return Err(RunError::Invalid(format!(
+                    "duplicate active provider '{name}' in route pool for {task:?}"
+                )));
+            }
+            if !config.endpoints.contains_key(name) {
+                return Err(RunError::Invalid(format!(
+                    "unknown active provider '{name}' in route pool for {task:?}"
+                )));
+            }
+        }
+        for name in &pool.fallbacks {
+            if !config.endpoints.contains_key(name) {
+                return Err(RunError::Invalid(format!(
+                    "unknown fallback provider '{name}' in route pool for {task:?}"
+                )));
+            }
+        }
+        if let Some(quorum) = pool.consensus_quorum {
+            if quorum == 0 || quorum > pool.active.len() {
+                return Err(RunError::Invalid(format!(
+                    "consensus_quorum ({quorum}) must be between 1 and active provider count ({})",
+                    pool.active.len()
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn load_config(path: &Path) -> Result<Config> {
@@ -861,6 +1191,7 @@ pub(crate) fn load_config(path: &Path) -> Result<Config> {
     if let Some(costs) = config.recognition_costs {
         costs.validate()?;
     }
+    validate_route_pools(&config)?;
     if !config.enabled || config.requests_per_minute == 0 {
         return Err(RunError::Conflict(
             "API assistance requires explicit egress and a positive request-rate allowance".into(),
@@ -1711,4 +2042,108 @@ fn render_error(_: impl std::fmt::Display) -> RunError {
     RunError::Invalid(
         "source page or frame could not be prepared by the bounded native reader".into(),
     )
+}
+
+#[cfg(test)]
+mod route_pool_tests {
+    use super::*;
+
+    fn dummy_endpoint(name: &str) -> Endpoint {
+        Endpoint {
+            api: Api::OpenaiCompatible,
+            base_url: "http://127.0.0.1:11434/v1".into(),
+            model: format!("model-{name}"),
+            credential_file: None,
+            max_input_tokens: 16_384,
+            max_output_tokens: Some(2048),
+            input_price_micro_usd_per_million: 0,
+            output_price_micro_usd_per_million: 0,
+            max_completion_tokens: false,
+            openrouter_minimal_reasoning: false,
+            response_format: Some(ResponseFormat::JsonObject),
+            local_no_charge: true,
+            reasoning_effort: None,
+            http_template: None,
+            pricing_valid_until_unix: None,
+            loopback_socks_port: None,
+        }
+    }
+
+    fn base_config(pool: RoutePool) -> Config {
+        let mut endpoints = BTreeMap::new();
+        for i in 1..=3 {
+            let k = format!("active_{i}");
+            endpoints.insert(k.clone(), dummy_endpoint(&k));
+        }
+        for i in 1..=10 {
+            let k = format!("fb_{i}");
+            endpoints.insert(k.clone(), dummy_endpoint(&k));
+        }
+        let mut route_pools = BTreeMap::new();
+        route_pools.insert(Task::VisionAtlas, pool);
+        Config {
+            enabled: true,
+            scope: "a".repeat(64),
+            budget_micro_usd: 0,
+            free_only: false,
+            _allow_metered_extraction: false,
+            requests_per_minute: 120,
+            endpoints,
+            routes: BTreeMap::new(),
+            route_pools,
+            allowed: BTreeMap::new(),
+            allowed_ranges: BTreeMap::new(),
+            recognition_costs: None,
+        }
+    }
+
+    #[test]
+    fn validates_3_active_plus_10_fallbacks_and_rejects_overflow() {
+        let pool = RoutePool {
+            active: vec!["active_1".into(), "active_2".into(), "active_3".into()],
+            weights: vec![3, 2, 1],
+            strategy: LoadBalanceStrategy::Weighted,
+            fallbacks: (1..=10).map(|i| format!("fb_{i}")).collect(),
+            consensus_quorum: Some(2),
+        };
+        let cfg = base_config(pool.clone());
+        assert!(validate_route_pools(&cfg).is_ok());
+
+        let mut too_many_active = pool.clone();
+        too_many_active.active.push("fb_1".into());
+        assert!(validate_route_pools(&base_config(too_many_active)).is_err());
+
+        let mut too_many_fb = pool;
+        too_many_fb.fallbacks.push("active_1".into());
+        assert!(validate_route_pools(&base_config(too_many_fb)).is_err());
+    }
+
+    #[test]
+    fn load_balances_3_active_and_circuit_breaks_unhealthy_node() {
+        let state = RouterState::new();
+        let pool = RoutePool {
+            active: vec!["active_1".into(), "active_2".into(), "active_3".into()],
+            weights: vec![],
+            strategy: LoadBalanceStrategy::RoundRobin,
+            fallbacks: (1..=10).map(|i| format!("fb_{i}")).collect(),
+            consensus_quorum: Some(2),
+        };
+        let r0 = state.order_pool(&pool);
+        let r1 = state.order_pool(&pool);
+        let r2 = state.order_pool(&pool);
+        assert_eq!(r0.len(), 13);
+        assert_eq!(r0[0], "active_1");
+        assert_eq!(r1[0], "active_2");
+        assert_eq!(r2[0], "active_3");
+        assert_eq!(r0[3], "fb_1");
+        assert_eq!(r0[12], "fb_10");
+
+        // Trip circuit breaker on active_1 (3 consecutive failures)
+        state.record_failure("active_1");
+        state.record_failure("active_1");
+        state.record_failure("active_1");
+        let after_trip = state.order_pool(&pool);
+        assert_ne!(after_trip[0], "active_1");
+        assert_eq!(*after_trip.last().unwrap(), "active_1");
+    }
 }
