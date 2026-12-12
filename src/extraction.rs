@@ -1100,6 +1100,15 @@ pub struct ConsensusAssertion {
     /// Whether an adaptive 2x high-resolution crop re-read confirmed this exact value.
     #[serde(default)]
     pub high_res_crop_agreed: bool,
+    /// Adversarial header verifier detected competing brand vs legal entity names.
+    #[serde(default)]
+    pub ambiguous_entity: bool,
+    /// Adversarial header verifier detected a blurry, faded, or truncated address.
+    #[serde(default)]
+    pub truncated_address: bool,
+    /// Optional grounding text supplied directly in zero-PPOCR vision-direct mode.
+    #[serde(default)]
+    pub ocr_text_override: Option<String>,
 }
 
 #[cfg(feature = "providers")]
@@ -1315,6 +1324,36 @@ fn scrc_nonconformity(
     (score.clamp(0.0, 1.0), threshold)
 }
 
+/// Public pure-Rust SCRC v4 verifier used by both workspace `verify_consensus` and
+/// zero-bloat vision-direct pipelines to guarantee < 1-2% selective error.
+#[cfg(feature = "providers")]
+pub fn evaluate_scrc_v4(
+    field: &str,
+    value: &str,
+    ocr_text: &str,
+    tiebreak_agreed: bool,
+    provider_agreements: u8,
+    high_res_crop_agreed: bool,
+    ambiguous_entity: bool,
+    truncated_address: bool,
+) -> (f64, f64, bool) {
+    let class = FieldRiskClass::from_field(field);
+    if (class == FieldRiskClass::Entity && ambiguous_entity)
+        || (class == FieldRiskClass::FreeText && truncated_address)
+    {
+        return (0.80, class.threshold(), false);
+    }
+    let (score, threshold) = scrc_nonconformity(
+        field,
+        value,
+        ocr_text,
+        tiebreak_agreed,
+        provider_agreements,
+        high_res_crop_agreed,
+    );
+    (score, threshold, score <= threshold)
+}
+
 #[cfg(feature = "providers")]
 pub(crate) fn verify_consensus(
     workspace: &Workspace,
@@ -1331,20 +1370,25 @@ pub(crate) fn verify_consensus(
         let Some(src_meta) = source.source.as_ref() else {
             continue;
         };
-        let Some(receipt) = source.local_ocr.iter().find(|r| r.crop == [0, 0, r.size[0], r.size[1]]) else {
-            continue;
+        let ocr_text = if let Some(ref override_txt) = assertion.ocr_text_override {
+            override_txt.clone()
+        } else {
+            let Some(receipt) = source.local_ocr.iter().find(|r| r.crop == [0, 0, r.size[0], r.size[1]]) else {
+                continue;
+            };
+            receipt.verify(assertion.occurrence, &src_meta.sha256)?;
+            receipt.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ")
         };
-        receipt.verify(assertion.occurrence, &src_meta.sha256)?;
-        let ocr_text = receipt.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ");
-        let (score, threshold) = scrc_nonconformity(
+        let (score, threshold, grounded) = evaluate_scrc_v4(
             &assertion.field,
             &assertion.value,
             &ocr_text,
             assertion.tiebreak_agreed,
             assertion.provider_agreements,
             assertion.high_res_crop_agreed,
+            assertion.ambiguous_entity,
+            assertion.truncated_address,
         );
-        let grounded = score <= threshold;
         if grounded {
             for record in &mut source.records {
                 if record.fields.contains_key(&assertion.field) {

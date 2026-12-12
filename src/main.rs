@@ -127,6 +127,18 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
             write_json(&doxray::legacy_spreadsheet::read_biff(Path::new(path))?)?;
             Ok(ExitCode::SUCCESS)
         }
+        #[cfg(feature = "providers")]
+        Some((command, rest)) if command == "vision-bench" && rest.len() >= 3 => {
+            let volume = Path::new(&rest[0]);
+            let key_file = Path::new(&rest[1]);
+            let out_dir = Path::new(&rest[2]);
+            let sets: usize = rest.get(3).and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(5);
+            let workers: usize = rest.get(4).and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(20);
+            let rpm: usize = rest.get(5).and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(160);
+            let socks = rest.get(6).and_then(|s| s.to_str()).unwrap_or("127.0.0.1:1080");
+            doxray::vision_direct::run_vision_bench(volume, key_file, out_dir, sets, workers, rpm, socks)?;
+            Ok(ExitCode::SUCCESS)
+        }
         Some((command, paths)) if command == "inspect" && !paths.is_empty() => inspect(paths),
         Some((command, [])) if command == "workflows" => {
             write_json(&workflow_catalog())?;

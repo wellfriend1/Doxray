@@ -189,8 +189,7 @@ doxray mcp-stdio ./analysis
 
 | Path | Description |
 | --- | --- |
-| [`src/`](src) | Doxray Rust engine core (`providers.rs`, `extraction.rs`, `mcp.rs`, `mail_outbox.rs`, `language_gate.rs`, `source_password.rs`, `http.rs`, `service.rs`) |
-| [`tools/ppocr_worker.py`](tools/ppocr_worker.py) | Optional local PP-OCR sidecar worker used by `src/local_ocr/ppocr.rs` |
+| [`src/`](src) | 100% Pure-Rust Doxray engine core (`vision_direct.rs`, `providers.rs`, `extraction.rs`, `mcp.rs`, `mail_outbox.rs`, `language_gate.rs`, `source_password.rs`, `http.rs`, `service.rs`) |
 | [`pdf/`](pdf) | Embedded Rust PDF parsing, rendering, creation, and OCR engine workspace |
 | [`ocr/`](ocr) | Embedded Rust OCR raster, intake, pipeline, and model adapter crates |
 | [`docs/`](docs) | Architecture specifications, M2/M3 API guide, and sanitized acceptance matrix |

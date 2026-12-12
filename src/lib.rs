@@ -57,6 +57,8 @@ pub mod service;
 mod source_password;
 mod store;
 pub mod template_library;
+#[cfg(feature = "providers")]
+pub mod vision_direct;
 mod workflow;
 mod zipmeta;
 

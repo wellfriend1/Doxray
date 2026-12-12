@@ -377,6 +377,12 @@ pub enum Input {
         custom_fields: Option<Vec<String>>,
         #[serde(default)]
         custom_schema: Option<Value>,
+        /// Zero-bloat pure-Rust streaming vision-direct mode (skips local OCR receipts).
+        #[serde(default)]
+        vision_direct: bool,
+        /// Adversarial 2x top-55% header crop verification pass for <1-2% company/address error.
+        #[serde(default)]
+        header_crop_verify: bool,
     },
     Inference {
         revision: u64,
@@ -1608,7 +1614,14 @@ fn prepare(
     input: Input,
 ) -> Result<PreparedRequest> {
     match input {
-        Input::VisionAtlas { extraction_key, pages, custom_fields, custom_schema } => {
+        Input::VisionAtlas {
+            extraction_key,
+            pages,
+            custom_fields,
+            custom_schema,
+            vision_direct,
+            header_crop_verify,
+        } => {
             vision_atlas::prepare(
                 workspace,
                 allowed,
@@ -1616,6 +1629,8 @@ fn prepare(
                 &pages,
                 custom_fields.as_deref(),
                 custom_schema.as_ref(),
+                vision_direct,
+                header_crop_verify,
             )
         }
         Input::Vision {
