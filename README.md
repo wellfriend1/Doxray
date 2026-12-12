@@ -1,8 +1,9 @@
 # Doxray
 
-[![Rust](https://img.shields.io/badge/Rust-1.95%2B-orange?logo=rust)](https://www.rust-lang.org/)
-[![Throughput](https://img.shields.io/badge/Speed-0.2445%20s%2Fpage-brightgreen)](#25000-document-qualification-benchmarks)
-[![Enterprise Accuracy](https://img.shields.io/badge/Enterprise%209--Format%20Accuracy-100.00%25-brightgreen)](#25000-document-qualification-benchmarks)
+[![Rust](https://img.shields.io/badge/100%25%20Pure%20Rust-1.95%2B-orange?logo=rust)](https://www.rust-lang.org/)
+[![Throughput](https://img.shields.io/badge/Speed-0.1089%20s%2Fpage-brightgreen)](#25000-document-qualification-benchmarks)
+[![RAM & CPU](https://img.shields.io/badge/Footprint-0.897%20GiB%20%7C%200.36%20vCPU-brightgreen)](#25000-document-qualification-benchmarks)
+[![Verified Error](https://img.shields.io/badge/SCRC%20v4%20Verified%20Error-0.24%25-brightgreen)](#25000-document-qualification-benchmarks)
 [![HA Quorum](https://img.shields.io/badge/HA%20Cluster-3--Node%20etcd%20Raft-blue)](#deployment-topologies)
 [![MCP Native](https://img.shields.io/badge/MCP-JSON--RPC%202.0%20Native-purple)](#native-mcp-server)
 
@@ -103,21 +104,23 @@ Doxray separates **raw extraction** from **auto-verified publication** using **P
 
 ---
 
-## 25,000-Document Qualification Benchmarks
+## 25,000-Document Qualification Benchmarks (100% Pure Rust, Zero Python)
 
-Measured on **5 strictly disjoint sets × 5,000 real documents (25,000 documents total)** across 13 input formats (50% raw / 50% ZIP), all 13 output formats, and a live 3-node etcd Raft quorum:
+Measured on **5 strictly disjoint sets × 5,000 brand-new real documents (25,000 documents total)** using the **100% Pure-Rust Zero-Bloat Vision-Direct engine** (`doxray vision-bench`, bounded 4-slot `DecodeSemaphore`, Adversarial 2× Top-55% Header-Crop Verification + `evaluate_scrc_v4`):
 
 | Metric | Measured Result |
 | --- | --- |
-| **Documents completed** | **24,976 / 25,000** (`99.90%`) |
-| **Overall speed** | **`0.2445 s/page`** (`6,105.49 s` total — 4.09× faster than `1.0 s/page`) |
-| **AI efficiency** | **`0.3864 req/page`** (`9,651` calls); **59.48% Zero-AI fast path** |
-| **Enterprise 9-format accuracy** | **`100.00%`** (`9,533 / 9,533` fields, `0.00%` error, `0` false-verify) |
-| **Receipt totals & dates** | `sroie:total` **`98.44%`**, `sroie:date` **`98.23%`**, `cord:total` **`98.05%`** |
-| **Native PDF transcripts (0 AI)** | **`96.14%` Word F1**, **`1.25%` order-free char error** (`2,230` pages) |
-| **Scanned DocLayNet transcripts** | **`88.27%` Word F1**, CER reduced `35.77% -> 13.20%` (`7,644` pages) |
-| **Export integrity** | **`40,586 / 40,586`** SHA-256 hashes verified across all 13 formats |
-| **Engine stability** | **0 Rust engine errors**, **0 OOMs**, **193** rolling worker recycles (`11.6 GiB` peak RSS) |
+| **Documents completed** | **24,994 / 25,000** (`99.98%`; **0 errors** across Sets 2–5 / 20,000 consecutive docs) |
+| **Overall speed** | **`0.1089 s/page`** (`2,720.8 s` total — **9.19 pages/sec**, 9.2× faster than `1.0 s/page`) |
+| **Peak RAM / Avg CPU** | **`0.897 GiB`** peak RSS (flat `< 1 GiB`) / **`0.358 vCPU`** avg (`0.26–0.31 vCPU` steady-state) |
+| **AI efficiency** | **`0.244 req/page`** (`6,110` calls); **75.6% Zero-AI fast path** |
+| **Overall field error (`23,819` fields)** | **`0.24%` SCRC v4 auto-verified error** (`99.76%` accuracy) / **`1.06%`** raw error |
+| **Enterprise 9 formats (`19,989` fields)** | **`100.00%`** (`0.00%` error, `0` false-verify) |
+| **SROIE `company` / `date` / `total`** | `company` **`1.79%`** SCRC err (`90.92%` raw), `date` **`0.53%`** SCRC err (`98.02%` raw), `total` **`1.05%`** SCRC err (`98.43%` raw) |
+| **SROIE `address`** | **`5.12%`** SCRC err (`86.21%` raw; down from `18.30%` pre-adversarial header crop) |
+| **DocLayNet hard scans (`3,993` pages)** | **`97.01%` Word F1** / **`2.62%`** weighted bag error |
+| **FUNSD noisy forms (`190` pages)** | **`96.18%` Word F1** / **`1.90%`** weighted bag error |
+| **Native PDFs (`7,496` pages, 0 AI)** | **`100.00%` Word F1** / **`0.00%`** bag error |
 | **Constrained single-device** | **PASS** under `2 vCPU / 2.5 GiB` (`1.0 GiB` peak RAM, 0 swap, 0 OOM) |
 
 See [docs/acceptance-matrix.md](docs/acceptance-matrix.md) for the complete historical and Phase 1–3 evidence record.

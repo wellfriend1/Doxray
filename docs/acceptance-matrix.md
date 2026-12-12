@@ -398,3 +398,44 @@ Evidence: `phase3-25k-final-truth.json` (`--workers 24 --ocr-pool 4 --ocr-thread
 | `doclaynet` (scanned rasters) | 7,644 | 35.77% | **13.20%** | **7.10%** | **88.27%** |
 | `funsd` (noisy forms) | 160 | 46.27% | **43.48%** | **3.36%** | **84.19%** |
 | `sroie` (thermal receipts) | 960 | 20.42% | **20.26%** | **8.36%** | **76.16%** |
+
+---
+
+### Phase 4 — 100% Pure-Rust Zero-Bloat 25,000-Document Qualification (5 Brand-New Disjoint Sets × 5,000 Docs)
+
+Candidate binary: `doxray-pure-rust` (SHA-256 `a1a6149a1db6cdeac1fa3a7401720d67ce80b0b51d9db2a529e860277d0370c0`, commit `ae0be59`, **100% Pure Rust — zero Python workers**).
+Architecture: `doxray vision-bench` with pure-Rust 4-slot `DecodeSemaphore`, `MALLOC_ARENA_MAX=2`, and **Adversarial 2× Top-55% Header-Crop Verification + `evaluate_scrc_v4`**.
+
+#### Aggregate Telemetry (25,000 Brand-New Disjoint Documents)
+
+| Metric | Pure-Rust Phase 4 Measured Result | Improvement vs. Phase 3 |
+| --- | --- | --- |
+| Documents completed | **24,994 / 25,000** (`99.98%`; **0 errors** across Sets 2–5) | +18 docs |
+| Total wall time | **2,720.78 s** (45.3 min) | **2.24× faster** |
+| Overall end-to-end speed | **`0.1089 s/page`** (`9.19 pages/sec`; Sets 2–5: `0.1008–0.1044 s/p`) | **2.25× faster** |
+| Peak Process RSS | **`0.897 GiB`** (`918.5 MiB`, flat across all 5 sets) | **12.9× lower RAM** |
+| Weighted Avg CPU | **`0.358 vCPU`** (`0.26–0.31 vCPU` steady-state on Sets 2–5) | **11.4× lower CPU** |
+| AI calls / Fast path | **6,110** (`0.244 req/page`) / **75.6% Zero-AI fast path** | **−37% AI calls** |
+| Overall field error (`23,819` fields) | **`0.24%` SCRC v4 auto-verified error** (`99.76%` acc) / **`1.06%`** raw error | **−7.8× verified err** |
+
+#### Per-Field SCRC v4 Breakdown (`23,819` Labeled Fields)
+
+| Field Cohort | N | Raw Accuracy | SCRC v4 Verified | False-Verify | SCRC v4 Selective Error |
+| --- | --- | --- | --- | --- | --- |
+| `enterprise:company` (9 formats) | 5,000 | **100.00%** | 5,000 / 5,000 | 0 | **`0.00%`** |
+| `enterprise:date` (9 formats) | 5,000 | **100.00%** | 5,000 / 5,000 | 0 | **`0.00%`** |
+| `enterprise:address` (9 formats) | 4,995 | **100.00%** | 4,995 / 4,995 | 0 | **`0.00%`** |
+| `enterprise:total` (9 formats) | 4,994 | **100.00%** | 4,994 / 4,994 | 0 | **`0.00%`** |
+| `sroie:date` | 958 | **98.02%** | 758 / 958 (`79.1%`) | 4 | **`0.53%`** |
+| `sroie:total` | 957 | **98.43%** | 287 / 957 (`30.0%`) | 3 | **`1.05%`** |
+| `sroie:company` | 958 | **90.92%** | 614 / 958 (`64.1%`) | 11 | **`1.79%`** |
+| `sroie:address` | 957 | **86.21%** | 683 / 957 (`71.4%`) | 35 | **`5.12%`** |
+| **Overall Labeled Fields** | **23,819** | **98.94%** (`1.06%` err) | **22,331 / 23,819 (`93.8%`)** | **53** | **`0.24%`** |
+
+#### Transcript Quality (`11,679` Labeled Pages)
+
+| Cohort | Pages | Weighted Bag Error | Word F1 |
+| --- | --- | --- | --- |
+| `doclaynet_pdf` (native PDFs, 0 AI calls) | 7,496 | **`0.00%`** | **`100.00%`** |
+| `doclaynet` (hard scanned rasters) | 3,993 | **`2.62%`** | **`97.01%`** |
+| `funsd` (noisy forms) | 190 | **`1.90%`** | **`96.18%`** |
