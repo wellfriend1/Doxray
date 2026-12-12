@@ -2,63 +2,53 @@
 
 # Doxray
 
-**Ultra-Fast, 100% Pure-Rust, AI-First Document Intelligence Engine**
+**Fast, evidence-grounded document processing engine written in Rust.**
 
-[![Pure Rust](https://img.shields.io/badge/100%25%20Pure%20Rust-Zero%20Python-orange?logo=rust)](https://www.rust-lang.org/)
+[![Rust](https://img.shields.io/badge/Rust-1.95%2B-orange?logo=rust)](https://www.rust-lang.org/)
 [![Speed](https://img.shields.io/badge/Speed-0.0996%20s%2Fpage-brightgreen)](#benchmarks)
-[![Verified Error](https://img.shields.io/badge/Auto--Verified%20Error-0.016%25-brightgreen)](#benchmarks)
+[![Verified Error](https://img.shields.io/badge/Verified%20Error-0.016%25-brightgreen)](#benchmarks)
 [![Footprint](https://img.shields.io/badge/Footprint-0.949%20GiB%20RAM%20%7C%200.59%20vCPU-brightgreen)](#benchmarks)
-[![Scale](https://img.shields.io/badge/Verified%20Scale-266%2C000%2B%20Docs-blue)](#benchmarks)
-[![MCP Native](https://img.shields.io/badge/MCP-JSON--RPC%202.0%20Native-purple)](#native-mcp-server)
+[![Scale](https://img.shields.io/badge/Tested-266%2C000%2B%20Docs-blue)](#benchmarks)
+[![MCP](https://img.shields.io/badge/MCP-JSON--RPC%202.0-purple)](#mcp-server)
 [![License](https://img.shields.io/badge/License-Dual%20%28No%20Modification%29-red)](LICENSE)
 
-*Headless CLI, HTTP API, Native MCP Server, and Rust Library — built to extract structured JSON schemas, tables, and grounded evidence from any document format at sub-second speed with sub-1 GB memory.*
-
-[Architecture](#architecture) • [Benchmarks](#benchmarks) • [Dual-Lane AI](#universal-dual-lane-ai-router) • [Capabilities](#core-capabilities) • [Quickstart](#quickstart) • [License](#licensing)
+[Architecture](#architecture) • [Benchmarks](#benchmarks) • [AI Routing](#ai-routing) • [Features](#features) • [Quickstart](#quickstart) • [License](#licensing)
 
 </div>
 
 ---
 
-## Why Doxray?
+## Overview
 
-**Doxray** is a production-grade, headless document processing engine written **100% in Rust** (zero Python runtime, zero bloated frameworks). Designed as a pure engine so teams can embed it directly into their own products, workflows, or custom UIs:
+Doxray is a headless document processing engine (CLI, HTTP API, native MCP server, and Rust library) designed to be embedded into your own software or UI.
 
-- **Sub-100ms Per Page, Sub-1 GiB RAM:** Native structured/PDF fast paths combined with high-concurrency vision pipelines run comfortably on a single lightweight machine or scale horizontally across a fault-tolerant Raft cluster.
-- **Zero-Silent-Error Verification:** Every extracted value is linked to exact page coordinates and immutable revisions, gated by calibrated risk-controlled verification so ambiguous fields abstain cleanly for review rather than silently corrupting downstream systems.
-- **Universal AI Support (Bring Any Model):** Works seamlessly with **any paid, free, or self-hosted local AI provider** — pairing **1 Primary + 5 Fallback Multimodal LLMs** with **1 Primary + 5 Fallback Decision Models**.
-- **Plain-Language & Schema-First Extraction:** Pass a custom JSON Schema, a plain-language instruction, or a prefilled extraction template — Doxray handles invoices, receipts, forms, contracts, spreadsheets, archives, and arbitrary custom documents alike.
+It reads raw files and archives, extracts structured JSON schemas or plain-language fields, links every value back to its exact page coordinates, and verifies high-risk fields before publishing so uncertain results are flagged for review instead of silently passing bad data downstream.
 
 ---
 
 ## Benchmarks
 
-Validated across **266,000+ real-world documents** spanning native PDFs, noisy scans, complex forms, receipts, enterprise office files, and nested ZIP archives (all 13 input and 13 output formats, SHA-256 export integrity verified):
+Tested across **266,000+ real documents** covering PDFs, scans, forms, receipts, spreadsheets, office files, and ZIP archives (all 13 input and 13 output formats, with SHA-256 export verification):
 
-| Documents Verified | Throughput | Auto-Verified Error | Peak RAM | Avg CPU | Supported Formats |
+| Documents Tested | Speed | Verified Error | Peak RAM | Avg CPU | Formats |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| **266,000+ Real Docs** | **`0.0996 s / page`** (`10.04 p/s`) | **`0.016%`** (`99.984%` accuracy) | **`0.949 GiB`** | **`0.59 vCPU`** | **13 Input / 13 Output** |
-
-### Detailed Verification Summary
+| **266,000+ Docs** | **`0.0996 s / page`** (`10.04 p/s`) | **`0.016%`** (`99.984%` accuracy) | **`0.949 GiB`** | **`0.59 vCPU`** | **13 In / 13 Out** |
 
 | Metric | Result |
 | --- | --- |
-| **Auto-Verified Field Error (Dual-Lane Mixed Workload)** | **`0.016%`** (`2` false-verifies out of `12,425` verified fields) |
-| **Enterprise Formats (`PDF`, `DOCX`, `XLSX`, `CSV`, `TSV`, `JSON`, `JSONL`, `HTML`, `MD`, `TXT`)** | **`0.000%` error** (`100.00%` accuracy, zero AI calls required) |
-| **Hard-Scan Key Fields (`Date`, `Total`, `Address`)** | **`0.000%`** auto-verified error (`0` silent errors) |
-| **Native PDF Transcript Fidelity** | **`100.00%` Word F1** (`0.00%` error) |
-| **Noisy Form & Hard-Scan Transcript Fidelity** | **`94.97% – 97.01%` Word F1** |
-| **Complex Plain-Language & Prefilled Instructions** | **`100%` Live Pass** (multi-constraint schema transforms, currency/tax audits, form KV + handwriting detection) |
-| **Raw & ZIP Archive Intake Parity** | **50% Raw / 50% ZIP** — `100%` SHA-256 export hash verification |
-| **Runtime Dependencies** | **100% Pure Rust** — single static-ready binary, **0 Python** |
+| **Auto-Verified Field Error (Mixed Workload)** | **`0.016%`** (`2` false-verifies out of `12,425` verified fields) |
+| **Digital & Office Formats (`PDF`, `DOCX`, `XLSX`, `CSV`, `TSV`, `JSON`, `JSONL`, `HTML`, `MD`, `TXT`)** | **`0.000%` error** (`100.00%` accuracy) |
+| **Hard-Scan Key Fields (`Date`, `Total`, `Address`)** | **`0.000%`** auto-verified error |
+| **Native PDF Text Fidelity** | **`100.00%` Word F1** (`0.00%` error) |
+| **Scanned Form & Document Text Fidelity** | **`94.97% – 97.01%` Word F1** |
+| **Custom Plain-Language & Prefilled Instructions** | **`100%` pass** across multi-constraint schema rules |
+| **Raw & ZIP Intake Parity** | **50% Raw / 50% ZIP** — `100%` SHA-256 export hash match |
 
 ---
 
 ## Architecture
 
-> **Tip:** Click or use the pan/zoom controls on any diagram below to inspect the pipeline interactively on GitHub.
-
-### End-to-End Document Intelligence Pipeline
+> Interactive diagrams — click or use the pan/zoom controls on GitHub to explore.
 
 ```mermaid
 flowchart LR
@@ -67,47 +57,47 @@ flowchart LR
     classDef ai fill:#1e1b4b,stroke:#f59e0b,stroke-width:2px,color:#f8fafc
     classDef verify fill:#052e16,stroke:#22c55e,stroke-width:2px,color:#f8fafc
 
-    subgraph S1["1. Bounded Intake & Pre-Flight"]
+    subgraph S1["1. Intake & Pre-Flight"]
         direction TB
-        IN["Raw Files & Nested ZIPs<br/>(13+ Input Formats)"]:::intake
-        UNLOCK["Encrypted PDF / ZIP / Office<br/>Vault Unlock (0600)"]:::intake
-        LANG["Pre-Flight Script &<br/>Language Gate (< 10 ms)"]:::intake
+        IN["Raw Files & ZIP Archives<br/>(13+ Formats)"]:::intake
+        UNLOCK["Encrypted PDF / ZIP / Office<br/>Password Unlock"]:::intake
+        LANG["Script & Language Check<br/>(< 10 ms)"]:::intake
         IN --> UNLOCK --> LANG
     end
 
-    subgraph S2["2. Pure-Rust Core Engine"]
+    subgraph S2["2. Processing Core"]
         direction TB
-        NATIVE["Native Structured & PDF<br/>Fast Path (Zero AI)"]:::engine
-        VISION["Bounded Streaming Vision<br/>& High-Res Crop Pipeline"]:::engine
+        NATIVE["Native Digital Reader<br/>(Direct Fast Path)"]:::engine
+        VISION["Streaming Vision &<br/>Region Crop Pipeline"]:::engine
     end
 
-    subgraph S3["3. Universal Dual-Lane AI"]
+    subgraph S3["3. Dual-Lane AI Router"]
         direction TB
-        L1["Extraction Lane<br/>1 Primary + 5 Fallback VLMs"]:::ai
-        L2["Decision Arbiter Lane<br/>1 Primary + 5 Fallback Deciders"]:::ai
+        L1["Extraction Lane<br/>1 Primary + 5 Fallback LLMs"]:::ai
+        L2["Decision Lane<br/>1 Primary + 5 Fallback Models"]:::ai
         L1 --> L2
     end
 
-    subgraph S4["4. Grounded Verification & Delivery"]
+    subgraph S4["4. Verification & Output"]
         direction TB
-        GATE["Calibrated Zero-Silent-Error Gate<br/>(Verify or Abstain to Review)"]:::verify
-        OUT["13 Export Formats + SHA-256<br/>MCP Server + Durable Mail Outbox"]:::verify
+        GATE["Verification Gate<br/>(Verify or Flag for Review)"]:::verify
+        OUT["13 Output Formats + SHA-256<br/>MCP Server + Mail Outbox"]:::verify
         GATE --> OUT
     end
 
-    LANG -->|"Native text / structured"| NATIVE --> GATE
-    LANG -->|"Scanned / complex visual"| VISION --> L1
+    LANG -->|"Digital / structured"| NATIVE --> GATE
+    LANG -->|"Scanned / visual"| VISION --> L1
     L2 --> GATE
 ```
 
 ---
 
-## Universal Dual-Lane AI Router
+## AI Routing
 
-Doxray is **100% model-agnostic** — bring any commercial API, free tier, or self-hosted local model (`OpenAI-compatible`, `Anthropic`, `Gemini`, `OpenRouter Decisions`, `HTTP Template`, or local loopback):
+Doxray works with **any paid, free, or self-hosted local model** (`OpenAI-compatible`, `Anthropic`, `Gemini`, `OpenRouter Decisions`, `HTTP Template`, or local endpoints):
 
-- **Lane 1 — Multimodal Extraction (`1 Primary + up to 5 Ordered Fallbacks`):** Reads full pages and extracts arbitrary JSON schemas, plain-language custom fields, or prefilled templates.
-- **Lane 2 — Probabilistic Decision Arbiter (`1 Primary + up to 5 Ordered Fallbacks`):** Fires selectively on high-risk or uncertain fields using compact zoomed crops and returns calibrated verification probabilities (`P(yes)`), preventing silent hallucinations without slowing down clean pages.
+- **Extraction Lane (`1 Primary + up to 5 Fallbacks`):** Handles document reading and extracts your JSON schema, plain-language instructions, or prefilled templates.
+- **Decision Lane (`1 Primary + up to 5 Fallbacks`):** Runs only on uncertain or high-risk fields using zoomed crops, returning a calibrated probability to confirm or hold the field for review.
 
 ```mermaid
 flowchart TD
@@ -117,19 +107,19 @@ flowchart TD
     classDef pass fill:#052e16,stroke:#22c55e,stroke-width:2px,color:#dcfce7
     classDef review fill:#450a0a,stroke:#ef4444,stroke-width:2px,color:#fee2e2
 
-    PAGE["Incoming Scanned Page"]:::start --> VPRI["Primary Multimodal LLM<br/>(Paid / Free / Local)"]:::primary
-    VPRI -->|"429 / 5xx / Timeout"| VCB["Circuit Breaker"]:::fallback --> VFB["Up to 5 Ordered LLM Fallbacks"]:::fallback
-    VPRI & VFB --> CHECK{"Calibrated Confidence Gate"}:::start
+    PAGE["Scanned Page"]:::start --> VPRI["Primary Multimodal LLM<br/>(Paid / Free / Local)"]:::primary
+    VPRI -->|"429 / 5xx / Timeout"| VCB["Circuit Breaker"]:::fallback --> VFB["Up to 5 Fallback LLMs"]:::fallback
+    VPRI & VFB --> CHECK{"Confidence Gate"}:::start
 
-    CHECK -->|"High-Confidence Grounded"| PASS["Auto-Verified Output<br/>(0.016% Error)"]:::pass
-    CHECK -->|"High-Risk / Uncertain Field"| CROP["Zoomed Region Crop"]:::start --> DPRI["Primary Decision Model<br/>(Probabilistic Arbiter)"]:::primary
-    DPRI -->|"429 / 5xx / Timeout"| DCB["Circuit Breaker"]:::fallback --> DFB["Up to 5 Ordered Decision Fallbacks"]:::fallback
-    DPRI & DFB -->|"Calibrated P(yes) Verified"| PASS
-    DPRI & DFB -->|"Uncertain / Ambiguous"| REV["Abstain -> review_required<br/>(Zero Silent Corruption)"]:::review
+    CHECK -->|"Verified"| PASS["Auto-Verified Output<br/>(0.016% Error)"]:::pass
+    CHECK -->|"Uncertain Field"| CROP["Zoomed Region Crop"]:::start --> DPRI["Primary Decision Model"]:::primary
+    DPRI -->|"429 / 5xx / Timeout"| DCB["Circuit Breaker"]:::fallback --> DFB["Up to 5 Fallback Decision Models"]:::fallback
+    DPRI & DFB -->|"Confirmed"| PASS
+    DPRI & DFB -->|"Ambiguous"| REV["Flag for Review<br/>(No Silent Errors)"]:::review
 ```
 
 <details>
-<summary><strong>Example Universal Dual-Lane Configuration (JSON)</strong></summary>
+<summary><strong>Example Dual-Lane Config (JSON)</strong></summary>
 
 ```json
 {
@@ -153,39 +143,41 @@ flowchart TD
 
 ---
 
-## Core Capabilities
+## Features
 
-- **Arbitrary JSON Schema & Plain-Language Extraction:** Extract any custom JSON Schema, plain-language instruction, or prefilled template (`employee_details`, `invoice_to_po`, `receipt_ledger`, `compliance_audit`) with immutable source citations.
-- **Native MCP Server (JSON-RPC 2.0):** Connect Doxray directly to AI agents via `doxray mcp-stdio <workspace>` or `POST /mcp` — exposes 12 tools (including `doxray_extract_schema`), 4 resources, and 6 prompts.
+- **Custom Schemas & Plain-Language Instructions:** Extract any JSON Schema, custom instruction, or prefilled template (`employee_details`, `invoice_to_po`, `receipt_ledger`, `compliance_audit`) with page-level citations.
+- **Native MCP Server:** Connect directly from any AI client via `doxray mcp-stdio <workspace>` or `POST /mcp` (12 tools including `doxray_extract_schema`, 4 resources, 6 prompts).
 - **13 Input & 13 Output Formats:**
-  - **Intake:** `PDF`, `PNG`, `JPG`, `TIF`, `DOCX`, `XLSX`, `CSV`, `TSV`, `JSON`, `JSONL`, `TXT`, `MD`, `HTML`, and `ZIP` archives.
-  - **Export:** `JSON`, `JSONL`, `CSV`, `TSV`, `Markdown`, `TXT`, `HTML`, `PDF`, `DOCX`, `XLSX`, `Parquet`, `Summary`, and `ZIP` bundles — every export SHA-256 verified.
-- **Encrypted Document Mid-Batch Unlock:** Detects password-protected PDFs, ZIPs, and Office files cleanly, securely manages `0600` unlock credentials with symlink protection, and resumes automatically.
-- **Pre-Flight Script & Language Gate:** Detects non-Latin scripts in `< 10 ms` before processing and prompts for explicit language selection when required.
-- **Complete Mail Engine (Inbound + Outbound):** Built-in IMAP intake and durable idempotent outbound delivery via SMTP (RFC 5321 dot-stuffing, MIME attachments, safe fallback links) or HTTP Mail Relay.
+  - **Input:** `PDF`, `PNG`, `JPG`, `TIF`, `DOCX`, `XLSX`, `CSV`, `TSV`, `JSON`, `JSONL`, `TXT`, `MD`, `HTML`, and `ZIP`.
+  - **Output:** `JSON`, `JSONL`, `CSV`, `TSV`, `Markdown`, `TXT`, `HTML`, `PDF`, `DOCX`, `XLSX`, `Parquet`, `Summary`, and `ZIP` (SHA-256 verified).
+- **Password-Protected Files:** Detects encrypted PDFs, ZIPs, and Office files mid-batch, stores unlock keys with `0600` permissions, and resumes automatically.
+- **Language Check:** Detects non-Latin scripts in `< 10 ms` and asks for language selection before running when unspecified.
+- **Mail Integration:** Built-in IMAP intake and outbound delivery via SMTP or HTTP mail relay.
 
 ---
 
-## Deployment Topologies
+## Deployment
+
+Runs on a single small machine (`1+ vCPU`, `1 GiB+ RAM`) or scales across a fault-tolerant 3-node cluster with `etcd` Raft consensus.
 
 ```mermaid
 flowchart LR
     classDef single fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
     classDef cluster fill:#1e1b4b,stroke:#22c55e,stroke-width:2px,color:#f8fafc
 
-    subgraph Single["Single-Device Mode (1+ vCPU / 1 GiB+ RAM)"]
-        S_ENG["doxray Binary<br/>(CLI / HTTP / MCP)"]:::single
-        S_WS["Immutable Local Workspace"]:::single
+    subgraph Single["Single Machine (1+ vCPU / 1 GiB+ RAM)"]
+        S_ENG["doxray<br/>(CLI / HTTP / MCP)"]:::single
+        S_WS["Local Workspace"]:::single
         S_ENG --- S_WS
     end
 
-    subgraph Cluster["High-Availability Cluster (etcd Raft Quorum)"]
+    subgraph Cluster["3-Node HA Cluster (etcd Raft)"]
         N1["Node A<br/>doxray + etcd"]:::cluster
         N2["Node B<br/>doxray + etcd"]:::cluster
         N3["Node C<br/>doxray + etcd"]:::cluster
-        N1 <-->|"Raft Quorum"| N2
-        N2 <-->|"Raft Quorum"| N3
-        N3 <-->|"Raft Quorum"| N1
+        N1 <-->|"Raft"| N2
+        N2 <-->|"Raft"| N3
+        N3 <-->|"Raft"| N1
     end
 ```
 
@@ -193,14 +185,14 @@ flowchart LR
 
 ## Quickstart
 
-### Build & Verify
+### Build & Test
 
 ```sh
 cargo build --release --locked --all-features
 cargo test --locked --all-features --lib
 ```
 
-### CLI Workflow
+### CLI
 
 ```sh
 doxray workflows
@@ -211,7 +203,7 @@ doxray workspace ./workspace extract run-1 request.json
 doxray workspace ./workspace records 1
 ```
 
-### Native MCP Server
+### MCP Server
 
 ```sh
 doxray mcp-stdio ./workspace
@@ -223,7 +215,7 @@ doxray mcp-stdio ./workspace
 
 **Doxray is Dual-Licensed (No Modification Allowed):**
 
-1. **Non-Commercial / Evaluation License (Unmodified Only):** You may view, compile, and run Doxray **strictly in unmodified form** for personal, educational, or internal non-commercial evaluation. **No modifications, derivative works, patches, redistribution of modified copies, or commercial use are permitted.** See [`LICENSE`](LICENSE).
+1. **Non-Commercial / Evaluation License (Unmodified Only):** Free to view, compile, and run **strictly unmodified** for personal, educational, or internal non-commercial evaluation. **No modifications, derivative works, patches, redistribution of modified copies, or commercial use are permitted.** See [`LICENSE`](LICENSE).
 2. **Commercial License:** Required for commercial production use, hosted SaaS/API services, OEM/white-label embedding, or any authorized customization. See [`LICENSE-COMMERCIAL.md`](LICENSE-COMMERCIAL.md).
 
 For commercial licensing or any inquiries, contact **[contact@wellfriend.dev](mailto:contact@wellfriend.dev)**.
