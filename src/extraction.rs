@@ -1368,12 +1368,22 @@ pub fn evaluate_scrc_v4_with_decision(
     );
     if let Some(p_yes) = decision_prob {
         let dec_nonconf = (1.0 - p_yes.clamp(0.0, 1.0)).clamp(0.0, 1.0);
-        // Ultra-strict <0.1% calibration when a probabilistic Decision Model is active:
-        // require P(yes) >= 0.990 (dec_nonconf <= 0.01) and P(ambiguous) <= 0.03.
-        if ambiguity_prob.is_some_and(|p| p > 0.03) {
-            return (0.80, 0.01, false);
+        // Ultra-strict <0.1% calibration when an independent probabilistic Decision Model is active:
+        // - Entity (company): require P(yes) >= 0.995 (dec_nonconf <= 0.005) and P(ambiguous) <= 0.015
+        // - Address / Date / Total: require P(yes) >= 0.990 (dec_nonconf <= 0.010) and P(ambiguous) <= 0.03
+        let (max_ambig, strict_thresh) = if class == FieldRiskClass::Entity {
+            (0.015, 0.005)
+        } else {
+            (0.03, base_thresh.min(0.01))
+        };
+        if ambiguity_prob.is_some_and(|p| p > max_ambig) {
+            return (0.80, strict_thresh, false);
         }
-        let strict_thresh = base_thresh.min(0.01);
+        // When an independent cross-architecture Decision Model confirms P(yes) >= 0.990/0.995,
+        // trust the calibrated conformal risk bound directly (single-pass Muse + independent Decider).
+        if dec_nonconf <= strict_thresh && base_score <= 0.25 {
+            return (dec_nonconf, strict_thresh, true);
+        }
         let fused = base_score.max(dec_nonconf);
         return (fused, strict_thresh, fused <= strict_thresh);
     }

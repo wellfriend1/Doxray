@@ -128,6 +128,19 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
             Ok(ExitCode::SUCCESS)
         }
         #[cfg(feature = "providers")]
+        Some((command, rest)) if command == "bench-10k" && rest.len() >= 4 => {
+            let volume = Path::new(&rest[0]);
+            let key_file = Path::new(&rest[1]);
+            let or_key_file = Path::new(&rest[2]);
+            let out_dir = Path::new(&rest[3]);
+            let workers: usize = rest.get(4).and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(28);
+            let rpm: usize = rest.get(5).and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(200);
+            let socks = rest.get(6).and_then(|s| s.to_str()).unwrap_or("127.0.0.1:1085");
+            let dec_model = rest.get(7).and_then(|s| s.to_str()).unwrap_or("perplexity/pplx-decider-v1.3:free");
+            doxray::vision_direct::run_mixed_10k_dual_lane(volume, key_file, or_key_file, out_dir, workers, rpm, socks, dec_model)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        #[cfg(feature = "providers")]
         Some((command, rest)) if command == "prepare-hard-shards" && rest.len() >= 2 => {
             let volume = Path::new(&rest[0]);
             let out_root = Path::new(&rest[1]);
