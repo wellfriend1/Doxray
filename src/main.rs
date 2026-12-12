@@ -128,6 +128,17 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
             Ok(ExitCode::SUCCESS)
         }
         #[cfg(feature = "providers")]
+        Some((command, rest)) if command == "mega-bench" && rest.len() >= 3 => {
+            let volume = Path::new(&rest[0]);
+            let key_file = Path::new(&rest[1]);
+            let out_dir = Path::new(&rest[2]);
+            let workers: usize = rest.get(3).and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(24);
+            let rpm: usize = rest.get(4).and_then(|s| s.to_str()).and_then(|s| s.parse().ok()).unwrap_or(180);
+            let socks = rest.get(5).and_then(|s| s.to_str()).unwrap_or("127.0.0.1:1080");
+            doxray::vision_direct::run_mega_60k_bench(volume, key_file, out_dir, workers, rpm, socks)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        #[cfg(feature = "providers")]
         Some((command, rest)) if command == "vision-bench" && rest.len() >= 3 => {
             let volume = Path::new(&rest[0]);
             let key_file = Path::new(&rest[1]);
