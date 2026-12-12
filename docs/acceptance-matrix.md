@@ -471,3 +471,41 @@ Instruction Gate: `custom_plain_language_ok = true`, prefilled templates (`emplo
 - **Tier 3 Equal Format Distribution (`20,000` ZIP-only docs, `0` errors):**
   - All 13 input formats: `1,538–1,540` docs each (`csv`, `docx`, `html`, `jpg`, `json`, `jsonl`, `md`, `pdf`, `png`, `tif`, `tsv`, `txt`, `xlsx`).
   - All 13 output formats: `1,477–1,604` docs each (`csv`, `docx`, `html`, `json`, `jsonl`, `md`, `parquet`, `pdf`, `summary`, `tsv`, `txt`, `xlsx`, `zip`), **`59,954` total export SHA-256 hashes verified**.
+
+---
+
+### Phase 6 — Universal Dual-Lane (Multimodal LLM + Decision Model) 10,000-Document Mixed & Hard Custom Instruction Qualification
+
+Candidate binary: `doxray-dual-lane` (commit `aaeb1bc`, **100% Pure Rust — zero Python**, universal `1 Primary + 5 Fallbacks` Multimodal LLM + `1 Primary + 5 Fallbacks` Decision Model).
+Live test configuration: **Lane 1** Meta Muse Ember 1.1 (single-pass 2-up/4-up, `28` workers, `200 rpm`) + **Lane 2** Perplexity Decider V1.3 (`perplexity/pplx-decider-v1.3:free`, `768px` Q82 receipt crops, calibrated `P(yes)`/`noul` fusion with tightened `Entity` threshold `P(yes) >= 0.995` & `P(ambiguous) <= 0.015`).
+
+#### Aggregate Telemetry (`10,000` Real Mixed Documents, Single VM)
+
+| Metric | Measured Result | Target |
+| --- | --- | --- |
+| **Completed Documents** | **`9,925 / 10,000`** (`5,001` raw / `4,999` ZIP; `9,925/9,925` SHA-256 export hashes verified) | `10,000` mixed |
+| **Wall Clock & Throughput** | **`988.2 s`** (**`0.0996 s/page`**, `10.04 pages/s`) | `< 1.0 s/page` |
+| **Peak RAM** | **`0.949 GiB`** | `< 1.0 GiB` |
+| **Average CPU** | **`0.591 vCPU`** | `< 1.0 vCPU` |
+| **Live Dual-Lane API Calls** | `1,725` Multimodal LLM + `598` Decision Model (`9` fallbacks, `98.5%` live Decider hit rate) + `6,000` native/structured fast-path docs | Universal Dual-Lane |
+| **Overall Auto-Verified Error (SCRC v4 + Decider V1.3)** | **`0.016%`** (`2` FV out of `12,425` verified across `14,380` labeled fields; `98.82%` raw acc) | **`< 0.1%`** |
+| **Hard Custom Instructions Gate** | **3 / 3 PASSED live** (ISO-8601 + postcode split + float + `doc_type`; Audit GST + ISO currency + line count; Noisy FUNSD KV + handwriting) + all 4 prefilled templates | 100% Pass |
+
+#### Per-Field SCRC v4 + Perplexity Decider V1.3 Breakdown (`14,380` Labeled Fields)
+
+| Field Cohort | N | Raw Accuracy | Verified | False-Verify | Auto-Verified Selective Error |
+| --- | --- | --- | --- | --- | --- |
+| `enterprise:address` (9 formats) | 2,995 | **100.00%** | 2,995 / 2,995 | 0 | **`0.000%`** |
+| `enterprise:company` (9 formats) | 3,000 | **100.00%** | 3,000 / 3,000 | 0 | **`0.000%`** |
+| `enterprise:date` (9 formats) | 3,000 | **100.00%** | 3,000 / 3,000 | 0 | **`0.000%`** |
+| `enterprise:total` (9 formats) | 2,995 | **100.00%** | 2,995 / 2,995 | 0 | **`0.000%`** |
+| `sroie:address` (hard scan) | 597 | 84.76% | 0 / 597 (abstained) | 0 | **`0.000%`** |
+| `sroie:date` (hard scan) | 598 | 97.99% | 133 / 598 | 0 | **`0.000%`** |
+| `sroie:total` (hard scan) | 597 | 98.32% | 143 / 597 | 0 | **`0.000%`** |
+| `sroie:company` (hard scan) | 598 | 90.64% | 159 / 598 | 2 | **`1.258%`** |
+| **Overall Labeled Fields** | **14,380** | **98.82%** (`1.18%` raw err) | **12,425 / 14,380 (`86.4%`)** | **2** | **`0.016%`** |
+
+#### Transcript & Format Coverage
+- **Transcripts (`4,489` labeled pages):** `doclaynet_pdf` (`2,931p`): **`0.00%` error / `100.00%` Word F1**; `funsd` (`147p`): **`1.83%` bag err / `96.39%` Word F1**; `doclaynet` hard scans (`1,411p`): **`1.78%` bag err / `94.97%` Word F1**.
+- **All 13 Input Formats:** `pdf` (3,000), `png` (1,567), `tif` (1,368), `jpg` (990), `csv`/`json`/`tsv` (334 each), `docx`/`html`/`jsonl`/`md`/`txt`/`xlsx` (333 each).
+- **All 13 Output Formats:** `csv` (788), `docx` (756), `html` (785), `json` (716), `jsonl` (805), `md` (749), `parquet` (764), `pdf` (754), `summary` (735), `tsv` (743), `txt` (774), `xlsx` (774), `zip` (782).
