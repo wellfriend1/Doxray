@@ -23,7 +23,7 @@ use zip::ZipArchive;
 use crate::extraction::evaluate_scrc_v4;
 
 const MUSE_URL: &str = "https://api.meta.ai/v1/responses";
-const EXTRA_ZIP_REL: &str = "pool/doclaynet/extra/DocLayNet_extra.zip";
+const EXTRA_ZIP_REL: &str = "doxray-corpora-ext/doclaynet/DocLayNet_extra.zip";
 const INVENTORY_REL: &str = "doxray-qualification/rotating-200k-real-v2/real-input-inventory.tsv";
 const MAX_RASTER_PIXELS: u64 = 60_000_000;
 const MAX_DECODE_SLOTS: usize = 4;
