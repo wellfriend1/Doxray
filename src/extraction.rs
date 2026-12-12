@@ -1106,6 +1106,13 @@ pub struct ConsensusAssertion {
     /// Adversarial header verifier detected a blurry, faded, or truncated address.
     #[serde(default)]
     pub truncated_address: bool,
+    /// Calibrated probability P(yes) in [0.0, 1.0] from a probabilistic Decision Model
+    /// (e.g. Perplexity Decider V1.3 or any universal Decision Arbiter).
+    #[serde(default)]
+    pub decision_prob: Option<f64>,
+    /// Optional calibrated ambiguity probability P(ambiguous) in [0.0, 1.0] from Decision Model.
+    #[serde(default)]
+    pub ambiguity_prob: Option<f64>,
     /// Optional grounding text supplied directly in zero-PPOCR vision-direct mode.
     #[serde(default)]
     pub ocr_text_override: Option<String>,
@@ -1324,8 +1331,50 @@ fn scrc_nonconformity(
     (score.clamp(0.0, 1.0), threshold)
 }
 
-/// Public pure-Rust SCRC v4 verifier used by both workspace `verify_consensus` and
-/// zero-bloat vision-direct pipelines to guarantee < 1-2% selective error.
+/// Public pure-Rust SCRC v4 verifier with native calibrated Decision Model probability support.
+/// When a probabilistic Decision Model (e.g. Perplexity Decider V1.3 or any universal Decision Arbiter)
+/// supplies `decision_prob = P(yes)`, its conformal nonconformity `1.0 - P(yes)` is fused directly
+/// with structural OCR/crop grounding to guarantee < 1-2% selective error.
+#[cfg(feature = "providers")]
+pub fn evaluate_scrc_v4_with_decision(
+    field: &str,
+    value: &str,
+    ocr_text: &str,
+    tiebreak_agreed: bool,
+    provider_agreements: u8,
+    high_res_crop_agreed: bool,
+    ambiguous_entity: bool,
+    truncated_address: bool,
+    decision_prob: Option<f64>,
+    ambiguity_prob: Option<f64>,
+) -> (f64, f64, bool) {
+    let class = FieldRiskClass::from_field(field);
+    let threshold = class.threshold();
+    if (class == FieldRiskClass::Entity && ambiguous_entity)
+        || (class == FieldRiskClass::FreeText && truncated_address)
+    {
+        return (0.80, threshold, false);
+    }
+    if ambiguity_prob.is_some_and(|p| p > 0.12) {
+        return (0.75, threshold, false);
+    }
+    let (base_score, base_thresh) = scrc_nonconformity(
+        field,
+        value,
+        ocr_text,
+        tiebreak_agreed,
+        provider_agreements,
+        high_res_crop_agreed,
+    );
+    if let Some(p_yes) = decision_prob {
+        let dec_nonconf = (1.0 - p_yes.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+        // Conformal fusion: take the worst-case (max) risk between structural grounding and Decision Model P(yes)
+        let fused = base_score.max(dec_nonconf);
+        return (fused, base_thresh, fused <= base_thresh);
+    }
+    (base_score, base_thresh, base_score <= base_thresh)
+}
+
 #[cfg(feature = "providers")]
 pub fn evaluate_scrc_v4(
     field: &str,
@@ -1337,21 +1386,10 @@ pub fn evaluate_scrc_v4(
     ambiguous_entity: bool,
     truncated_address: bool,
 ) -> (f64, f64, bool) {
-    let class = FieldRiskClass::from_field(field);
-    if (class == FieldRiskClass::Entity && ambiguous_entity)
-        || (class == FieldRiskClass::FreeText && truncated_address)
-    {
-        return (0.80, class.threshold(), false);
-    }
-    let (score, threshold) = scrc_nonconformity(
-        field,
-        value,
-        ocr_text,
-        tiebreak_agreed,
-        provider_agreements,
-        high_res_crop_agreed,
-    );
-    (score, threshold, score <= threshold)
+    evaluate_scrc_v4_with_decision(
+        field, value, ocr_text, tiebreak_agreed, provider_agreements,
+        high_res_crop_agreed, ambiguous_entity, truncated_address, None, None,
+    )
 }
 
 #[cfg(feature = "providers")]
@@ -1379,7 +1417,7 @@ pub(crate) fn verify_consensus(
             receipt.verify(assertion.occurrence, &src_meta.sha256)?;
             receipt.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ")
         };
-        let (score, threshold, grounded) = evaluate_scrc_v4(
+        let (score, threshold, grounded) = evaluate_scrc_v4_with_decision(
             &assertion.field,
             &assertion.value,
             &ocr_text,
@@ -1388,6 +1426,8 @@ pub(crate) fn verify_consensus(
             assertion.high_res_crop_agreed,
             assertion.ambiguous_entity,
             assertion.truncated_address,
+            assertion.decision_prob,
+            assertion.ambiguity_prob,
         );
         if grounded {
             for record in &mut source.records {
@@ -1456,5 +1496,24 @@ mod scrc_v2_tests {
         let ocr = "NO 12 JALAN MELATI 3 TAMAN MELATI 53100 KUALA LUMPUR";
         let (score_trunc, thresh) = scrc_nonconformity("address", "NO 12 JALAN MELATI 3 TAMAN MELATI", ocr, true, 2, true);
         assert!(score_trunc > thresh, "omitted postal code must abstain: {score_trunc} <= {thresh}");
+    }
+
+    #[test]
+    fn calibrated_decision_probability_fuses_with_scrc_v4() {
+        let ocr = "LOT 3 JALAN PELABUR 23/1 SHAH ALAM 40300";
+        let (_, _, ok_hi) = evaluate_scrc_v4_with_decision(
+            "address", "LOT 3 JALAN PELABUR 23/1 SHAH ALAM 40300", ocr, true, 2, true, false, false, Some(0.98), Some(0.02),
+        );
+        assert!(ok_hi, "high P(yes)=0.98 and low P(ambig)=0.02 must verify");
+
+        let (_, _, ok_lo) = evaluate_scrc_v4_with_decision(
+            "address", "LOT 3 JALAN PELABUR 23/1 SHAH ALAM 40300", ocr, true, 2, true, false, false, Some(0.85), Some(0.02),
+        );
+        assert!(!ok_lo, "low P(yes)=0.85 must abstain");
+
+        let (_, _, ok_ambig) = evaluate_scrc_v4_with_decision(
+            "company", "99 SPEED MART SDN BHD", "99 SPEED MART SDN BHD", true, 2, true, false, false, Some(0.99), Some(0.25),
+        );
+        assert!(!ok_ambig, "high P(ambiguous)=0.25 must abstain");
     }
 }

@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use zip::ZipArchive;
 use zip::write::SimpleFileOptions;
 
-use crate::extraction::evaluate_scrc_v4;
+use crate::extraction::{evaluate_scrc_v4, evaluate_scrc_v4_with_decision};
 
 const MUSE_URL: &str = "https://api.meta.ai/v1/responses";
 const EXTRA_ZIP_REL: &str = "doxray-corpora-ext/doclaynet/DocLayNet_extra.zip";
@@ -1343,5 +1343,290 @@ pub fn run_mega_60k_bench(
         "Total Wall: {grand_wall:.1}s ({:.4} s/p) | Calls: {grand_calls} ({:.3} req/p) | Exports: {grand_exports} | PeakRAM: {:.3} GiB | Errs: {grand_errs}",
         grand_wall / grand_docs.max(1) as f64, grand_calls as f64 / grand_docs.max(1) as f64, get_peak_rss_mib() / 1024.0
     );
+    Ok(())
+}
+
+const DECISION_ARBITER_PROMPT: &str = r#"You are a strict Multimodal Decision Arbiter examining zoomed top-55% header crops of LEFT="left" and RIGHT="right". For each receipt, verify the primary VLM candidates and return ONLY valid JSON:
+{"left":{"company":"","address":"","date":"","total":"","company_prob":0.0,"address_prob":0.0,"date_prob":0.0,"total_prob":0.0,"ambiguous_entity":false,"truncated_address":false},"right":{"company":"","address":"","date":"","total":"","company_prob":0.0,"address_prob":0.0,"date_prob":0.0,"total_prob":0.0,"ambiguous_entity":false,"truncated_address":false}}
+Rules:
+- Copy verbatim top legal company name (no reg no), complete street address (every line + 5-digit postcode, no TEL/FAX/GST), DATE ONLY (no time), and total if visible.
+- Set company_prob / address_prob / date_prob / total_prob in [0.0, 1.0]: ONLY set >= 0.97 if EVERY character is 100% crystal clear and unambiguous. If any letter/digit is blurry, faded, abbreviated, or uncertain, set <= 0.85.
+- Set ambiguous_entity=true if two different store/brand/company names appear at the top.
+- Set truncated_address=true if ANY line, unit/lot number, or 5-digit postcode of the address is blurry, faded, split, or cut off."#;
+
+#[derive(Serialize, serde::Deserialize, Clone)]
+struct ShardEntry {
+    id: String,
+    source: String,
+    img_rel: String,
+    entities: Value,
+    ref_text: String,
+}
+
+/// Export N self-contained portable hard-scan shard directories (100% pure Rust)
+/// containing strictly >2%-error hard-scan cohorts (970 SROIE + 198 FUNSD + 1,832 DocLayNet = 3,000 docs)
+/// so they can be distributed and executed in parallel across 3 physical VMs.
+pub fn prepare_hard_shards(volume: &Path, out_root: &Path, num_shards: usize) -> crate::store::Result<()> {
+    let zf_file = File::open(volume.join(EXTRA_ZIP_REL))?;
+    let zf_raw = ZipArchive::new(zf_file).map_err(|e| crate::RunError::Invalid(e.to_string()))?;
+    let zf = Mutex::new(zf_raw);
+
+    let mut sroie = Vec::new();
+    let mut funsd = Vec::new();
+    let mut dl_scan = Vec::new();
+    let inv_file = BufReader::new(File::open(volume.join(INVENTORY_REL))?);
+    let mut lines = inv_file.lines();
+    let header_line = lines.next().transpose()?.unwrap_or_default();
+    let cols: Vec<&str> = header_line.split('\t').collect();
+    let col_idx = |name: &str| cols.iter().position(|&c| c == name).unwrap_or(0);
+    let (i_id, i_src, i_sc, i_cp) = (col_idx("id"), col_idx("source"), col_idx("sidecar"), col_idx("curated_path"));
+
+    for line in lines {
+        let line = line?;
+        let parts: Vec<&str> = line.split('\t').collect();
+        if parts.len() <= i_cp.max(i_sc) { continue; }
+        let src = parts[i_src];
+        let row = || DocRow {
+            id: parts[i_id].to_string(),
+            source: src.to_string(),
+            sidecar: parts[i_sc].to_string(),
+            curated_path: parts[i_cp].to_string(),
+        };
+        match src {
+            "sroie" if sroie.len() < 970 => sroie.push(row()),
+            "funsd" if funsd.len() < 198 => funsd.push(row()),
+            "doclaynet" if dl_scan.len() < 1832 => {
+                let k = parts[i_id].split_once("__").map(|x| x.1).unwrap_or(parts[i_id]);
+                if zf.lock().unwrap().index_for_name(&format!("JSON/{k}.json")).is_some() {
+                    dl_scan.push(row());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let mut all_rows = Vec::with_capacity(3000);
+    all_rows.extend(sroie);
+    all_rows.extend(funsd);
+    all_rows.extend(dl_scan);
+
+    for s in 0..num_shards {
+        let sdir = out_root.join(format!("shard-{s}"));
+        let idir = sdir.join("imgs");
+        fs::create_dir_all(&idir)?;
+        let mut entries = Vec::new();
+        for (idx, row) in all_rows.iter().enumerate() {
+            if idx % num_shards != s { continue; }
+            let src_img = volume.join("curated").join(&row.curated_path);
+            let ext = src_img.extension().and_then(|e| e.to_str()).unwrap_or("png");
+            let fname = format!("{idx:04}.{ext}");
+            fs::copy(&src_img, idir.join(&fname))?;
+            let (entities, ref_text) = if row.source == "sroie" {
+                let sc: Value = serde_json::from_slice(&fs::read(volume.join("pool").join(&row.sidecar))?)?;
+                (sc["entities"].clone(), String::new())
+            } else if row.source == "funsd" {
+                (json!({}), load_funsd_ref(&volume.join("pool").join(&row.sidecar)))
+            } else {
+                (json!({}), load_doclaynet_ref(&row.id, &zf))
+            };
+            entries.push(ShardEntry {
+                id: row.id.clone(),
+                source: row.source.clone(),
+                img_rel: format!("imgs/{fname}"),
+                entities,
+                ref_text,
+            });
+        }
+        fs::write(sdir.join("manifest.json"), serde_json::to_string(&entries)?)?;
+        println!("Prepared shard-{s}: {} hard-scan docs in {}", entries.len(), sdir.display());
+    }
+    Ok(())
+}
+
+/// Run a portable hard-scan shard on any physical cluster node (100% pure Rust)
+/// exercising the Dual-Lane (Primary Multimodal LLM + Calibrated Decision Arbiter) pipeline.
+pub fn run_shard_hard_bench(
+    shard_dir: &Path,
+    key_file: &Path,
+    out_file: &Path,
+    workers: usize,
+    rpm: usize,
+    socks: &str,
+) -> crate::store::Result<()> {
+    let key = fs::read_to_string(key_file)?.trim().to_string();
+    let entries: Vec<ShardEntry> = serde_json::from_slice(&fs::read(shard_dir.join("manifest.json"))?)?;
+    let mut sroie = Vec::new();
+    let mut funsd = Vec::new();
+    let mut dl = Vec::new();
+    for e in entries {
+        match e.source.as_str() {
+            "sroie" => sroie.push(e),
+            "funsd" => funsd.push(e),
+            _ => dl.push(e),
+        }
+    }
+    enum ShardTask {
+        SroiePair(ShardEntry, ShardEntry),
+        FunsdSingle(ShardEntry),
+        DlPair(ShardEntry, ShardEntry),
+    }
+    let mut work = Vec::new();
+    for p in sroie.chunks_exact(2) { work.push(ShardTask::SroiePair(p[0].clone(), p[1].clone())); }
+    for f in funsd { work.push(ShardTask::FunsdSingle(f)); }
+    for p in dl.chunks_exact(2) { work.push(ShardTask::DlPair(p[0].clone(), p[1].clone())); }
+
+    let sem = Arc::new(Semaphore::new());
+    let limiter = Arc::new(RateLimiter::new(rpm));
+    let t0 = Instant::now();
+    let cpu0 = get_proc_cpu_secs();
+    let cursor = AtomicUsize::new(0);
+    let done_docs = AtomicUsize::new(0);
+    let calls_cnt = AtomicUsize::new(0);
+    let err_cnt = AtomicUsize::new(0);
+    let fstats: Mutex<BTreeMap<String, FieldStat>> = Mutex::new(BTreeMap::new());
+    let tstats: Mutex<BTreeMap<String, TxStat>> = Mutex::new(BTreeMap::new());
+    let total_target = work.iter().map(|w| match w { ShardTask::FunsdSingle(_) => 1, _ => 2 }).sum::<usize>();
+
+    println!(
+        "Starting Pure-Rust Dual-Lane Shard ({total_target} hard-scan docs) | Startup RAM={:.1} MiB",
+        get_peak_rss_mib()
+    );
+
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                loop {
+                    let idx = cursor.fetch_add(1, Ordering::Relaxed);
+                    if idx >= work.len() { break; }
+                    let mut added = 0usize;
+                    match &work[idx] {
+                        ShardTask::SroiePair(a, b) => {
+                            let pa = shard_dir.join(&a.img_rel);
+                            let pb = shard_dir.join(&b.img_rel);
+                            // Lane 1: Primary Multimodal LLM
+                            let r1 = decode_and_pack_pair(&pa, &pb, 1536, None, 88, &sem)
+                                .and_then(|b64| call_muse(&b64, SROIE_P1, &key, socks, &limiter, 1536));
+                            // Lane 2: Calibrated Multimodal Decision Arbiter on 2x top-55% crop
+                            let r2 = decode_and_pack_pair(&pa, &pb, 1536, Some(55), 92, &sem)
+                                .and_then(|b64| call_muse(&b64, DECISION_ARBITER_PROMPT, &key, socks, &limiter, 1536));
+                            calls_cnt.fetch_add(2, Ordering::Relaxed);
+                            match (r1, r2) {
+                                (Ok(t1), Ok(t2)) => {
+                                    let j1 = parse_json_block(&t1);
+                                    let j2 = parse_json_block(&t2);
+                                    let mut fg = fstats.lock().unwrap();
+                                    for (side, row) in [("left", a), ("right", b)] {
+                                        let ambig = j2[side]["ambiguous_entity"].as_bool().unwrap_or(false);
+                                        let trunc = j2[side]["truncated_address"].as_bool().unwrap_or(false);
+                                        for f in ["company", "date", "address", "total"] {
+                                            let g = row.entities[f].as_str().unwrap_or("").trim();
+                                            if g.is_empty() { continue; }
+                                            let v1 = j1[side][f].as_str().unwrap_or("").trim();
+                                            let v2 = j2[side][f].as_str().unwrap_or("").trim();
+                                            let prob = j2[side][format!("{f}_prob")].as_f64();
+                                            let (ok, eq12) = match f {
+                                                "total" => (norm_num(v1) == norm_num(g), !v1.is_empty() && norm_num(v1) == norm_num(v2)),
+                                                "date" => (norm_date(v1) == norm_date(g), !v1.is_empty() && norm_date(v1) == norm_date(v2)),
+                                                _ => (norm_punct(v1) == norm_punct(g), !v1.is_empty() && norm_punct(v1) == norm_punct(v2)),
+                                            };
+                                            let (_, _, verified) = evaluate_scrc_v4_with_decision(
+                                                f, v1, v2, eq12, if eq12 { 2 } else { 1 }, eq12, ambig, trunc, prob, None,
+                                            );
+                                            let st = fg.entry(format!("sroie:{f}")).or_default();
+                                            st.n += 1;
+                                            if ok { st.ok += 1; }
+                                            if verified {
+                                                st.agr += 1;
+                                                if !ok { st.fv += 1; }
+                                            }
+                                        }
+                                    }
+                                    added = 2;
+                                }
+                                _ => { err_cnt.fetch_add(1, Ordering::Relaxed); }
+                            }
+                        }
+                        ShardTask::FunsdSingle(row) => {
+                            let p = shard_dir.join(&row.img_rel);
+                            let res = decode_and_pack_single(&p, 1536, 88, &sem)
+                                .and_then(|b64| call_muse(&b64, TX_PROMPT, &key, socks, &limiter, 4096));
+                            calls_cnt.fetch_add(1, Ordering::Relaxed);
+                            match res {
+                                Ok(hyp) => {
+                                    let (r_n, h_n) = (norm_text(&row.ref_text), norm_text(&hyp));
+                                    if r_n.len() >= 20 {
+                                        let (bd, bt) = bag_char_diff(&r_n, &h_n);
+                                        let f1 = word_f1(&r_n, &h_n);
+                                        let mut tg = tstats.lock().unwrap();
+                                        let st = tg.entry("funsd".into()).or_default();
+                                        st.pages += 1; st.bag_diff += bd; st.bag_tot += bt; st.f1_sum += f1;
+                                    }
+                                    added = 1;
+                                }
+                                Err(_) => { err_cnt.fetch_add(1, Ordering::Relaxed); }
+                            }
+                        }
+                        ShardTask::DlPair(a, b) => {
+                            let pa = shard_dir.join(&a.img_rel);
+                            let pb = shard_dir.join(&b.img_rel);
+                            let res = decode_and_pack_pair(&pa, &pb, 1400, None, 86, &sem)
+                                .and_then(|b64| call_muse(&b64, TX_PAIR_PROMPT, &key, socks, &limiter, 6144));
+                            calls_cnt.fetch_add(1, Ordering::Relaxed);
+                            match res {
+                                Ok(txt) => {
+                                    let j = parse_json_block(&txt);
+                                    let mut tg = tstats.lock().unwrap();
+                                    for (side, row) in [("left", a), ("right", b)] {
+                                        let hyp = j[side].as_str().unwrap_or("");
+                                        let (r_n, h_n) = (norm_text(&row.ref_text), norm_text(hyp));
+                                        if r_n.len() >= 20 {
+                                            let (bd, bt) = bag_char_diff(&r_n, &h_n);
+                                            let f1 = word_f1(&r_n, &h_n);
+                                            let st = tg.entry("doclaynet".into()).or_default();
+                                            st.pages += 1; st.bag_diff += bd; st.bag_tot += bt; st.f1_sum += f1;
+                                        }
+                                    }
+                                    added = 2;
+                                }
+                                Err(_) => { err_cnt.fetch_add(1, Ordering::Relaxed); }
+                            }
+                        }
+                    }
+                    if added > 0 {
+                        let prev = done_docs.fetch_add(added, Ordering::Relaxed);
+                        let cur = prev + added;
+                        if cur / 250 > prev / 250 {
+                            let el = t0.elapsed().as_secs_f64();
+                            let cpu = (get_proc_cpu_secs() - cpu0) / el.max(0.01);
+                            println!(
+                                "  [Shard | {cur}/{total_target}] {el:.1}s ({:.3} s/p) | calls={} | PeakRAM={:.3} GiB | AvgCPU={cpu:.2} vCPU | errs={}",
+                                el / cur as f64, calls_cnt.load(Ordering::Relaxed), get_peak_rss_mib() / 1024.0, err_cnt.load(Ordering::Relaxed)
+                            );
+                        }
+                    }
+                }
+            });
+        }
+    });
+
+    let wall = t0.elapsed().as_secs_f64();
+    let avg_cpu = (get_proc_cpu_secs() - cpu0) / wall.max(0.01);
+    let peak_gib = get_peak_rss_mib() / 1024.0;
+    let d = done_docs.load(Ordering::Relaxed);
+    let c = calls_cnt.load(Ordering::Relaxed);
+    let er = err_cnt.load(Ordering::Relaxed);
+    let fm = fstats.into_inner().unwrap();
+    let tm = tstats.into_inner().unwrap();
+    let out = json!({
+        "completed_docs": d, "target_docs": total_target,
+        "wall_s": (wall * 100.0).round() / 100.0,
+        "s_per_page": (wall / d.max(1) as f64 * 10000.0).round() / 10000.0,
+        "calls": c, "peak_ram_gib": (peak_gib * 1000.0).round() / 1000.0,
+        "avg_vcpu": (avg_cpu * 1000.0).round() / 1000.0, "errors": er,
+        "fields": fm, "transcripts": tm,
+    });
+    if let Some(parent) = out_file.parent() { fs::create_dir_all(parent)?; }
+    fs::write(out_file, serde_json::to_string_pretty(&out)?)?;
+    println!("SHARD DONE: {d}/{total_target} | {wall:.1}s ({:.4} s/p) | PeakRAM={peak_gib:.3} GiB | AvgCPU={avg_cpu:.2} vCPU | errs={er}", wall / d.max(1) as f64);
     Ok(())
 }

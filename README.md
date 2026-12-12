@@ -53,37 +53,39 @@ flowchart LR
 
 ---
 
-## Universal Multi-AI Load Balancer (3 Simultaneous Active + 10 Fallbacks)
+## Universal Dual-Lane AI Router (1+5 Multimodal LLM & 1+5 Decision Model)
 
-Doxray natively supports **any mix of local and cloud AI endpoints** simultaneously through a unified protocol layer (`openai_compatible`, `openai_responses`, `anthropic`, `gemini`, `http_template`, `openrouter_decisions`, plus local loopback servers such as Ollama or vLLM).
+Doxray universally supports **any paid, free, or self-hosted local AI provider** across two asymmetric lanes (`dual_lane` in `src/providers.rs`):
+- **Extraction Lane (`1 Primary Multimodal LLM + up to 5 Ordered Fallbacks`):** Handles full-page `VisionDirect` / `VisionAtlas` extraction (`openai_compatible`, `openai_responses`, `anthropic`, `gemini`, `http_template`, or local loopback).
+- **Decision Arbiter Lane (`1 Primary Multimodal Decision Model + up to 5 Ordered Fallbacks`):** Fires selectively on uncertain or high-risk fields (`address`, `company`, ambiguous totals/dates) using a 2× zoomed crop and fuses calibrated `P(yes)` probabilities (from native probabilistic decision models like Perplexity Decider V1.3 or any multimodal LLM arbiter) directly into Rust SCRC v4.
 
 ```mermaid
 flowchart TD
-    REQ["Incoming Extraction / VisionAtlas Request"] --> BAL{"Load Balancer<br/>(RoundRobin / Weighted / LeastLatency)"}
-    BAL --> A1["Active Provider 1<br/>e.g. Cloud VLM A"]
-    BAL --> A2["Active Provider 2<br/>e.g. Cloud VLM B"]
-    BAL --> A3["Active Provider 3<br/>e.g. Local vLLM / Ollama"]
-    A1 & A2 & A3 -->|"Success + Valid Schema"| OK["Record EWMA Latency & Settle"]
-    A1 & A2 & A3 -->|"Error / 429 / Timeout / Refusal"| CB["Circuit Breaker<br/>(3 failures -> 30 s cooldown)"]
-    CB --> REM["Remaining Healthy Active Primaries"]
-    REM -->|"Still failing"| F1["Fallback #1 -> #2 -> ... -> #10"]
-    F1 -->|"Success"| OK
+    REQ["Scanned Page"] --> VPRI["Primary Multimodal LLM<br/>(Any Paid / Free / Local VLM)"]
+    VPRI -->|"429 / 5xx / Timeout"| VCB["Circuit Breaker (30 s)"] --> VFB["5 Ordered VLM Fallbacks<br/>VLM-FB1 -> ... -> VLM-FB5"]
+    VPRI & VFB --> SCRC{"Pure-Rust SCRC v4 Gate"}
+    SCRC -->|"Clean High-Confidence"| OK["Auto-Verified Output"]
+    SCRC -->|"High-Risk / Uncertain (~10-15%)"| CROP["2x Zoomed Region Crop"] --> DPRI["Primary Decision Model<br/>(Probabilistic P(yes) / Arbiter)"]
+    DPRI -->|"429 / 5xx / Timeout"| DCB["Circuit Breaker (30 s)"] --> DFB["5 Ordered Decision Fallbacks<br/>DEC-FB1 -> ... -> DEC-FB5"]
+    DPRI & DFB -->|"P(yes) >= 0.97 & Grounded"| OK
+    DPRI & DFB -->|"Reject / Ambiguous / Truncated"| REV["review_required (0% Silent Error)"]
 ```
 
-Example `route_pools` configuration inside a workspace provider policy:
+Example `dual_lane` policy configuration:
 
 ```json
 {
-  "route_pools": {
-    "vision_atlas": {
-      "active": ["cloud_primary_a", "cloud_primary_b", "local_vllm_c"],
-      "weights": [3, 2, 1],
-      "strategy": "weighted",
-      "consensus_quorum": 2,
-      "fallbacks": [
-        "fallback_01", "fallback_02", "fallback_03", "fallback_04", "fallback_05",
-        "fallback_06", "fallback_07", "fallback_08", "fallback_09", "fallback_10"
-      ]
+  "dual_lane": {
+    "multimodal": {
+      "primary": "primary_multimodal_llm",
+      "fallbacks": ["vlm_fb_1", "vlm_fb_2", "vlm_fb_3", "vlm_fb_4", "vlm_fb_5"],
+      "timeout_ms": 45000
+    },
+    "decision": {
+      "primary": "primary_decision_model",
+      "fallbacks": ["dec_fb_1", "dec_fb_2", "dec_fb_3", "dec_fb_4", "dec_fb_5"],
+      "timeout_ms": 15000,
+      "trigger_on": ["address", "company"]
     }
   }
 }

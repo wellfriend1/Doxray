@@ -47,12 +47,53 @@ const MAX_OUTPUT: u32 = 2048;
 const MAX_CONFIGURED_OUTPUT: u32 = 8192;
 pub(crate) const MAX_IMAGE_EDGE: u32 = 1568;
 pub(crate) const MAX_RASTER_READ_FRAMES: u32 = 64;
-/// Maximum simultaneous active universal AI providers per task (local or cloud).
+/// Maximum simultaneous active universal AI providers per task (legacy pool mode).
 pub const MAX_ACTIVE_PROVIDERS: usize = 3;
-/// Maximum ordered automatic fallback providers per task (local or cloud).
+/// Maximum ordered automatic fallback providers in legacy pool mode.
 pub const MAX_FALLBACK_PROVIDERS: usize = 10;
+/// Maximum ordered automatic fallbacks for the Primary Multimodal LLM lane (1 primary + 5 fallbacks).
+pub const MAX_MULTIMODAL_FALLBACKS: usize = 5;
+/// Maximum ordered automatic fallbacks for the Multimodal Decision Arbiter lane (1 primary + 5 fallbacks).
+pub const MAX_DECISION_FALLBACKS: usize = 5;
 const CIRCUIT_BREAKER_THRESHOLD: u32 = 3;
 const CIRCUIT_BREAKER_COOLDOWN: Duration = Duration::from_secs(30);
+
+/// Explicit capability role so Doxray distinguishes Multimodal LLMs from Decision Models
+/// universally across any paid, free, or self-hosted local provider.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelRole {
+    #[default]
+    MultimodalLlm,
+    DecisionModel,
+}
+
+/// Ordered 1-primary + up to 5-fallback lane configuration (universal: paid, free, or local).
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FailoverLane {
+    /// Primary endpoint name in `config.endpoints`.
+    pub primary: String,
+    /// Up to 5 ordered automatic fallback endpoint names in `config.endpoints`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fallbacks: Vec<String>,
+    /// Optional per-lane timeout hint in milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_ms: Option<u64>,
+    /// Optional fields that trigger the Decision Arbiter lane (e.g. ["address", "company"]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trigger_on: Vec<String>,
+}
+
+/// Dual-lane asymmetric architecture:
+/// 1 Primary Multimodal LLM (+ up to 5 Multimodal Fallbacks) paired with
+/// 1 Primary Multimodal Decision Model (+ up to 5 Decision Fallbacks).
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DualLaneConfig {
+    pub multimodal: FailoverLane,
+    pub decision: FailoverLane,
+}
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -195,6 +236,24 @@ impl RouterState {
         healthy
     }
 
+    fn order_lane<'a>(&self, lane: &'a FailoverLane) -> Vec<&'a str> {
+        let now = Instant::now();
+        let health = self.health.lock().unwrap_or_else(|e| e.into_inner());
+        let mut healthy = Vec::with_capacity(1 + lane.fallbacks.len());
+        let mut circuit_open = Vec::new();
+        let all = std::iter::once(lane.primary.as_str())
+            .chain(lane.fallbacks.iter().map(String::as_str));
+        for name in all {
+            if health.get(name).is_some_and(|h| h.is_circuit_open(now)) {
+                circuit_open.push(name);
+            } else {
+                healthy.push(name);
+            }
+        }
+        healthy.extend(circuit_open);
+        healthy
+    }
+
     fn record_success(&self, endpoint: &str, latency_us: u64) {
         if let Ok(mut health) = self.health.lock() {
             health.entry(endpoint.to_string()).or_default().record_success(latency_us);
@@ -327,6 +386,9 @@ struct Endpoint {
     pricing_valid_until_unix: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     loopback_socks_port: Option<u16>,
+    /// Explicit model capability role (`multimodal_llm` vs `decision_model`).
+    #[serde(default)]
+    role: ModelRole,
 }
 
 impl Endpoint {
@@ -349,8 +411,11 @@ pub(crate) struct Config {
     pub(crate) requests_per_minute: usize,
     endpoints: BTreeMap<String, Endpoint>,
     routes: BTreeMap<Task, String>,
-    /// Optional multi-provider load-balanced pools (up to 3 simultaneous active
-    /// universal AI endpoints + up to 10 automatic ordered fallback endpoints).
+    /// Universal Dual-Lane configuration: 1 Primary Multimodal LLM (+ 5 fallbacks)
+    /// paired with 1 Primary Multimodal Decision Model (+ 5 fallbacks).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dual_lane: Option<DualLaneConfig>,
+    /// Optional multi-provider load-balanced pools (legacy / advanced mode).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     route_pools: BTreeMap<Task, RoutePool>,
     // Explicit source occurrences approved for this task's egress. A new
@@ -1111,9 +1176,28 @@ fn route(config: &Config, task: Task) -> Result<(&str, &Endpoint)> {
     Ok(chain[0])
 }
 
-/// Resolve the load-balanced active endpoints (up to 3 simultaneous universal AI
-/// providers) followed by up to 10 automatic fallback endpoints for `task`.
+/// Resolve the ordered primary + fallback failover chain for `task`.
+/// Priority: 1) Universal `dual_lane` (1+5 Multimodal LLM or 1+5 Decision Model),
+///           2) `route_pools`, 3) single `routes` entry.
 fn route_chain(config: &Config, task: Task) -> Result<Vec<(&str, &Endpoint)>> {
+    if let Some(dual) = &config.dual_lane {
+        let lane = match task {
+            Task::Decision => &dual.decision,
+            Task::Vision | Task::VisionAtlas | Task::Inference | Task::Planning => &dual.multimodal,
+        };
+        let ordered = RouterState::global().order_lane(lane);
+        let mut chain = Vec::with_capacity(ordered.len());
+        for name in ordered {
+            let endpoint = config
+                .endpoints
+                .get(name)
+                .ok_or_else(|| RunError::Invalid("dual_lane selects an unknown endpoint".into()))?;
+            chain.push((name, endpoint));
+        }
+        if !chain.is_empty() {
+            return Ok(chain);
+        }
+    }
     if let Some(pool) = config.route_pools.get(&task) {
         let ordered = RouterState::global().order_pool(pool);
         let mut chain = Vec::with_capacity(ordered.len());
@@ -1137,6 +1221,43 @@ fn route_chain(config: &Config, task: Task) -> Result<Vec<(&str, &Endpoint)>> {
         .get(name)
         .ok_or_else(|| RunError::Invalid("API route selects an unknown endpoint".into()))?;
     Ok(vec![(name.as_str(), endpoint)])
+}
+
+fn validate_dual_lane(config: &Config) -> Result<()> {
+    let Some(dual) = &config.dual_lane else {
+        return Ok(());
+    };
+    let check_lane = |label: &str, lane: &FailoverLane, max_fb: usize| -> Result<()> {
+        if lane.fallbacks.len() > max_fb {
+            return Err(RunError::Invalid(format!(
+                "dual_lane.{label} exceeds maximum of {max_fb} fallback endpoints"
+            )));
+        }
+        if !config.endpoints.contains_key(&lane.primary) {
+            return Err(RunError::Invalid(format!(
+                "dual_lane.{label}.primary '{}' is not defined in endpoints",
+                lane.primary
+            )));
+        }
+        let mut seen = BTreeSet::new();
+        seen.insert(lane.primary.as_str());
+        for fb in &lane.fallbacks {
+            if !config.endpoints.contains_key(fb) {
+                return Err(RunError::Invalid(format!(
+                    "dual_lane.{label} fallback '{fb}' is not defined in endpoints"
+                )));
+            }
+            if !seen.insert(fb.as_str()) {
+                return Err(RunError::Invalid(format!(
+                    "duplicate endpoint '{fb}' in dual_lane.{label}"
+                )));
+            }
+        }
+        Ok(())
+    };
+    check_lane("multimodal", &dual.multimodal, MAX_MULTIMODAL_FALLBACKS)?;
+    check_lane("decision", &dual.decision, MAX_DECISION_FALLBACKS)?;
+    Ok(())
 }
 
 fn validate_route_pools(config: &Config) -> Result<()> {
@@ -1197,6 +1318,7 @@ pub(crate) fn load_config(path: &Path) -> Result<Config> {
     if let Some(costs) = config.recognition_costs {
         costs.validate()?;
     }
+    validate_dual_lane(&config)?;
     validate_route_pools(&config)?;
     if !config.enabled || config.requests_per_minute == 0 {
         return Err(RunError::Conflict(
@@ -1223,9 +1345,9 @@ pub(crate) fn load_config(path: &Path) -> Result<Config> {
             "minimal reasoning is enabled only for the qualified free Muse Ember route".into(),
         ));
     }
-    if config.endpoints.values().any(|endpoint| {
-        endpoint.api == Api::OpenrouterDecisions && !openrouter_free_endpoint(endpoint)
-    }) || config.routes.iter().any(|(task, name)| {
+    // OpenRouter Decisions universally supports ANY paid or free decision model (e.g.
+    // perplexity/pplx-decider-v1.3, pplx-decider-flash-v1.3, :free variants) on the Decision route.
+    if config.routes.iter().any(|(task, name)| {
         *task != Task::Decision
             && config
                 .endpoints
@@ -1233,7 +1355,7 @@ pub(crate) fn load_config(path: &Path) -> Result<Config> {
                 .is_some_and(|endpoint| endpoint.api == Api::OpenrouterDecisions)
     }) {
         return Err(RunError::Invalid(
-            "OpenRouter Decisions requires the pinned model and the bounded decision route".into(),
+            "OpenRouter Decisions endpoints must be routed to the Decision task".into(),
         ));
     }
     if config.free_only {
@@ -2081,6 +2203,7 @@ mod route_pool_tests {
             http_template: None,
             pricing_valid_until_unix: None,
             loopback_socks_port: None,
+            role: ModelRole::MultimodalLlm,
         }
     }
 
@@ -2105,6 +2228,7 @@ mod route_pool_tests {
             requests_per_minute: 120,
             endpoints,
             routes: BTreeMap::new(),
+            dual_lane: None,
             route_pools,
             allowed: BTreeMap::new(),
             allowed_ranges: BTreeMap::new(),
@@ -2160,5 +2284,66 @@ mod route_pool_tests {
         let after_trip = state.order_pool(&pool);
         assert_ne!(after_trip[0], "active_1");
         assert_eq!(*after_trip.last().unwrap(), "active_1");
+    }
+
+    #[test]
+    fn validates_universal_dual_lane_1_plus_5_each_and_rejects_6th_fallback() {
+        let mut endpoints = BTreeMap::new();
+        endpoints.insert("vlm_pri".into(), dummy_endpoint("vlm_pri"));
+        for i in 1..=6 {
+            let k = format!("vlm_fb_{i}");
+            endpoints.insert(k.clone(), dummy_endpoint(&k));
+        }
+        let mut dec_pri = dummy_endpoint("dec_pri");
+        dec_pri.role = ModelRole::DecisionModel;
+        endpoints.insert("dec_pri".into(), dec_pri);
+        for i in 1..=6 {
+            let k = format!("dec_fb_{i}");
+            let mut ep = dummy_endpoint(&k);
+            ep.role = ModelRole::DecisionModel;
+            endpoints.insert(k, ep);
+        }
+        let dual = DualLaneConfig {
+            multimodal: FailoverLane {
+                primary: "vlm_pri".into(),
+                fallbacks: (1..=5).map(|i| format!("vlm_fb_{i}")).collect(),
+                timeout_ms: Some(45_000),
+                trigger_on: vec![],
+            },
+            decision: FailoverLane {
+                primary: "dec_pri".into(),
+                fallbacks: (1..=5).map(|i| format!("dec_fb_{i}")).collect(),
+                timeout_ms: Some(15_000),
+                trigger_on: vec!["address".into(), "company".into()],
+            },
+        };
+        let mut cfg = Config {
+            enabled: true,
+            scope: "b".repeat(64),
+            budget_micro_usd: 0,
+            free_only: false,
+            _allow_metered_extraction: false,
+            requests_per_minute: 180,
+            endpoints,
+            routes: BTreeMap::new(),
+            dual_lane: Some(dual.clone()),
+            route_pools: BTreeMap::new(),
+            allowed: BTreeMap::new(),
+            allowed_ranges: BTreeMap::new(),
+            recognition_costs: None,
+        };
+        assert!(validate_dual_lane(&cfg).is_ok());
+        assert_eq!(route_chain(&cfg, Task::VisionAtlas).unwrap().len(), 6);
+        assert_eq!(route_chain(&cfg, Task::Decision).unwrap().len(), 6);
+
+        let mut bad_vlm = dual.clone();
+        bad_vlm.multimodal.fallbacks.push("vlm_fb_6".into());
+        cfg.dual_lane = Some(bad_vlm);
+        assert!(validate_dual_lane(&cfg).is_err());
+
+        let mut bad_dec = dual;
+        bad_dec.decision.fallbacks.push("dec_fb_6".into());
+        cfg.dual_lane = Some(bad_dec);
+        assert!(validate_dual_lane(&cfg).is_err());
     }
 }
