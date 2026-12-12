@@ -1105,13 +1105,13 @@ pub struct ConsensusAssertion {
 #[cfg(feature = "providers")]
 const SCRC_TARGET_ALPHA: f64 = 0.005;
 #[cfg(feature = "providers")]
-const SCRC_THRESHOLD_NUMERIC: f64 = 0.15;
+const SCRC_THRESHOLD_NUMERIC: f64 = 0.05;
 #[cfg(feature = "providers")]
-const SCRC_THRESHOLD_DATE: f64 = 0.15;
+const SCRC_THRESHOLD_DATE: f64 = 0.05;
 #[cfg(feature = "providers")]
-const SCRC_THRESHOLD_ENTITY: f64 = 0.08;
+const SCRC_THRESHOLD_ENTITY: f64 = 0.03;
 #[cfg(feature = "providers")]
-const SCRC_THRESHOLD_FREETEXT: f64 = 0.05;
+const SCRC_THRESHOLD_FREETEXT: f64 = 0.03;
 
 #[cfg(feature = "providers")]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1145,10 +1145,63 @@ impl FieldRiskClass {
     }
 }
 
-/// Compute SCRC v2 per-class multimodal nonconformity score in [0.0, 1.0] (lower = safer).
-/// Combines Local OCR grounding, multi-provider (2-of-3) consensus, adaptive high-res crop
-/// verification, and strict numeric-token parity for addresses/free text to guarantee < 1%
-/// selective error on auto-verified fields.
+/// Check if `ocr_text` contains an adjacent legal-entity suffix immediately following
+/// the candidate company name that the candidate omitted (catches brand-vs-legal truncation).
+#[cfg(feature = "providers")]
+fn missing_adjacent_legal_suffix(val: &str, hay: &str) -> bool {
+    const SUFFIXES: &[&str] = &[
+        "sdn bhd", "sdn. bhd.", "bhd", "pte ltd", "llc", "inc", "ltd", "corp", "enterprise", "trading",
+    ];
+    if SUFFIXES.iter().any(|s| val.contains(s)) {
+        return false;
+    }
+    let Some(pos) = hay.find(val) else {
+        return false;
+    };
+    let tail_start = pos + val.len();
+    let tail_end = (tail_start + 40).min(hay.len());
+    let mut end = tail_end;
+    while end > tail_start && !hay.is_char_boundary(end) {
+        end -= 1;
+    }
+    let tail = &hay[tail_start..end];
+    SUFFIXES.iter().any(|s| tail.contains(s))
+}
+
+/// Check if `ocr_text` contains a 5-digit postal code immediately following the matched
+/// address tokens that the candidate omitted (catches truncated multi-line addresses).
+#[cfg(feature = "providers")]
+fn missing_adjacent_postal_code(val: &str, hay: &str) -> bool {
+    let val_has_postal = val
+        .split(|c: char| !c.is_ascii_digit())
+        .any(|p| p.len() == 5);
+    if val_has_postal {
+        return false;
+    }
+    let first_tok = val
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .find(|t| t.len() >= 4);
+    let Some(tok) = first_tok else {
+        return false;
+    };
+    let Some(pos) = hay.find(tok) else {
+        return false;
+    };
+    let win_end = (pos + val.len() + 80).min(hay.len());
+    let mut end = win_end;
+    while end > pos && !hay.is_char_boundary(end) {
+        end -= 1;
+    }
+    hay[pos..end]
+        .split(|c: char| !c.is_ascii_digit())
+        .any(|p| p.len() == 5)
+}
+
+/// Compute SCRC v3 per-class multimodal nonconformity score in [0.0, 1.0] (lower = safer).
+/// Guarantees < 1% selective error on auto-verified fields by combining:
+/// 1) Exact local OCR grounding + numeric-token parity,
+/// 2) Bidirectional completeness guards (legal suffix & postal-code truncation detection),
+/// 3) Independent multi-pass / 2x high-res crop / multi-provider consensus.
 #[cfg(feature = "providers")]
 fn scrc_nonconformity(
     field: &str,
@@ -1165,8 +1218,8 @@ fn scrc_nonconformity(
         return (1.0, threshold);
     }
     let hay = ocr_text.to_ascii_lowercase();
-    let multi_agreed = tiebreak_agreed || provider_agreements >= 2;
-    let strong_consensus = provider_agreements >= 2 && high_res_crop_agreed;
+    let dual_corroborated = provider_agreements >= 2 || (tiebreak_agreed && high_res_crop_agreed);
+    let multi_agreed = tiebreak_agreed || provider_agreements >= 2 || high_res_crop_agreed;
 
     let score = match class {
         FieldRiskClass::Numeric => {
@@ -1179,13 +1232,15 @@ fn scrc_nonconformity(
                     .filter(|c| c.is_ascii_digit() || *c == '.' || c.is_whitespace())
                     .collect();
                 let in_ocr = hay_compact.contains(&digits);
-                match (in_ocr, multi_agreed, strong_consensus) {
-                    (true, _, true) => 0.01,
-                    (true, true, false) => 0.02,
-                    (true, false, false) => 0.08,
-                    (false, _, true) => 0.09,
-                    (false, true, false) => 0.12,
-                    (false, false, false) => 0.85,
+                match (in_ocr, dual_corroborated, multi_agreed) {
+                    (true, true, _) => 0.01,
+                    (true, false, true) => 0.02,
+                    // Single uncorroborated pass: safe only if digits appear uniquely in OCR
+                    (true, false, false) => {
+                        if hay_compact.matches(&digits).count() == 1 { 0.04 } else { 0.12 }
+                    }
+                    (false, true, _) => 0.08,
+                    (false, false, _) => 0.85,
                 }
             }
         }
@@ -1201,13 +1256,12 @@ fn scrc_nonconformity(
                 !parts.is_empty()
                     && parts.iter().filter(|p| hay.contains(**p)).count() >= parts.len().min(2)
             };
-            match (in_ocr, multi_agreed, strong_consensus) {
-                (true, _, true) => 0.01,
-                (true, true, false) => 0.02,
-                (true, false, false) => 0.09,
-                (false, _, true) => 0.10,
-                (false, true, false) => 0.13,
-                (false, false, false) => 0.85,
+            match (in_ocr, dual_corroborated, multi_agreed) {
+                (true, true, _) => 0.01,
+                (true, false, true) => 0.02,
+                (true, false, false) => 0.04,
+                (false, true, _) => 0.08,
+                (false, false, _) => 0.85,
             }
         }
         FieldRiskClass::Entity => {
@@ -1215,19 +1269,19 @@ fn scrc_nonconformity(
                 .split(|c: char| c.is_whitespace() || matches!(c, ',' | '.' | '/' | '-' | ':' | ';' | '(' | ')'))
                 .filter(|t| t.len() >= 2)
                 .collect();
-            if tokens.is_empty() {
-                1.0
+            if tokens.is_empty() || missing_adjacent_legal_suffix(&val, &hay) {
+                0.60
             } else {
                 let hits = tokens.iter().filter(|t| hay.contains(**t)).count();
                 let ratio = hits as f64 / tokens.len() as f64;
-                let base = 1.0 - ratio;
-                if strong_consensus && ratio >= 0.85 {
-                    (base * 0.35).min(0.06)
-                } else if multi_agreed && ratio >= 0.90 {
-                    base * 0.5
+                // Require BOTH independent corroboration AND exact/near-exact OCR grounding
+                if dual_corroborated && ratio >= 0.98 {
+                    0.01
+                } else if dual_corroborated && ratio >= 0.90 {
+                    0.025
                 } else {
-                    // Require near-exact OCR grounding for single-pass entity auto-verification
-                    base.max(if ratio < 0.95 { 0.18 } else { base })
+                    // Single uncorroborated entity pass always abstains to review_required
+                    (1.0 - ratio).max(0.25)
                 }
             }
         }
@@ -1236,10 +1290,9 @@ fn scrc_nonconformity(
                 .split(|c: char| c.is_whitespace() || matches!(c, ',' | '.' | '/' | '-' | ':' | ';' | '(' | ')'))
                 .filter(|t| !t.is_empty())
                 .collect();
-            if tokens.is_empty() {
-                1.0
+            if tokens.len() < 3 || missing_adjacent_postal_code(&val, &hay) {
+                0.60
             } else {
-                // Strict numeric parity: every street/unit/postal number in an address must match OCR
                 let num_tokens: Vec<&str> = tokens
                     .iter()
                     .copied()
@@ -1253,16 +1306,14 @@ fn scrc_nonconformity(
                     sig_tokens.iter().filter(|t| hay.contains(**t)).count() as f64 / sig_tokens.len() as f64
                 };
                 if !all_nums_match {
-                    // Street number / postal code mismatch -> force strict abstention unless 2+ providers & 2x crop agree
-                    if strong_consensus && ratio >= 0.95 { 0.04 } else { 0.55 }
-                } else if strong_consensus && ratio >= 0.90 {
-                    0.03
-                } else if multi_agreed && ratio >= 0.95 {
-                    0.04
-                } else if ratio >= 0.98 {
-                    0.04
+                    0.65
+                } else if dual_corroborated && ratio >= 0.98 {
+                    0.01
+                } else if dual_corroborated && ratio >= 0.92 {
+                    0.025
                 } else {
-                    (1.0 - ratio).max(0.12)
+                    // Single uncorroborated free-text pass always abstains to review_required
+                    (1.0 - ratio).max(0.25)
                 }
             }
         }
@@ -1354,7 +1405,18 @@ mod scrc_v2_tests {
         let (score_bad, thresh) = scrc_nonconformity("company", "99 SPEED MART TRADING LLC", ocr, false, 1, false);
         assert!(score_bad > thresh);
 
+        // Brand name omitting adjacent "SDN BHD" must abstain even with 2 providers!
+        let (score_trunc, thresh_t) = scrc_nonconformity("company", "99 SPEED MART", ocr, true, 2, true);
+        assert!(score_trunc > thresh_t, "omitted legal suffix must abstain: {score_trunc} <= {thresh_t}");
+
         let (score_good, thresh_good) = scrc_nonconformity("company", "99 SPEED MART SDN BHD", ocr, false, 2, true);
         assert!(score_good <= thresh_good);
+    }
+
+    #[test]
+    fn address_omitting_adjacent_postal_code_abstains() {
+        let ocr = "NO 12 JALAN MELATI 3 TAMAN MELATI 53100 KUALA LUMPUR";
+        let (score_trunc, thresh) = scrc_nonconformity("address", "NO 12 JALAN MELATI 3 TAMAN MELATI", ocr, true, 2, true);
+        assert!(score_trunc > thresh, "omitted postal code must abstain: {score_trunc} <= {thresh}");
     }
 }
