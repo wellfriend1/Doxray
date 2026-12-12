@@ -318,3 +318,83 @@ Auxiliary records: `cached-replay-v1`, `http-ranges-v2`, `http-contract-edges-v3
 | Out-of-workspace copies | Provider/host-side administrative deletion, or operator-supplied export paths. |
 
 Not in scope: DocILE line-item access; 1M/12M throughput; live mail delivery (deferred by the user). Live OCR uses the authorized zero-dollar Muse route and has been exercised on a real receipt.
+
+---
+
+## Pre-Shipment Final Qualification — Phases 1, 2 & 3 (25,000 Documents)
+
+Candidate binary: `doxray-phase1` (SHA-256 `fa21b6119fa550b4802336b920f21cf2bf8a1ab5ad27ca043c12ea57383aec51`, commit `e3ed076`, security-hardened).
+Authorized AI provider: Meta Muse Ember 1.1 (`muse-ember-1.1`, `$0` promotional route via reverse SOCKS tunnel).
+
+### Phase 1 — Core Engine Capabilities & Security Hardening (6/6 PASS, 22/22 unit tests)
+
+Verified by `cargo test --locked --offline --all-features --lib` (22/22 PASS) and `tools/verify_phase1.py` (6/6 PASS):
+1. **Dynamic Arbitrary JSON Schema (`vision_atlas` v5)**: extracts arbitrary user-supplied JSON Schemas or plain-language custom fields grounded to page evidence.
+2. **Pre-Flight Script & Language Gate (`CheckLanguage`)**: `< 10 ms` Unicode script detection; stops before OCR with `language_selection_required` on non-Latin scripts (Hindi, Arabic, Chinese, Russian, Hebrew) when `ocr_languages` is omitted.
+3. **Mid-Batch Password Detection & Unlock (`UnlockDocument`)**: detects encrypted PDF (`/Encrypt`), ZIP (bit 0), and OOXML (`EncryptedPackage`), stores unlock credentials in `0600` `workspace/passwords-v1/<sha256>.password` with symlink and permission checks, and automatically unlocks during re-extraction.
+4. **Complete Outbound Customer Mail (`QueueMail`, `FlushMailOutbox`)**: durable idempotent outbox supporting SMTP (with RFC 5321 dot-stuffing, MIME filename sanitization, and `link_fallback`) and HTTP Mail Relay (`credential_file` Bearer auth with symlink/size guards; zero raw secrets persisted).
+5. **Native MCP Server (`doxray mcp-stdio` & `POST /mcp`)**: JSON-RPC 2.0 server exposing 12 tools (including live `doxray_extract_schema`), 4 resources, and 6 prompts with a 4 MiB per-line DoS cap.
+6. **SCRC Conformal Risk Control & Hardware Auto-Tuner**: `scrc_nonconformity` (`alpha=0.005`, `threshold=0.15`, including 2-digit-year date grounding) and `hardware_profile()` (`constrained_single_device`, `medium_node`, `full_host`).
+
+### Phase 2 — 3-Node Multi-Host HA, Edge Cases & Dual-Profile Verification (ALL PASS)
+
+Verified across 3 physical Debian 13 VMs (`51.91.166.69`, `148.113.59.53`, `148.113.37.132`) running `etcd-server 3.5.16` and hardened `doxray-phase1`:
+- **Edge-Case Qualification (`tools/qualify_edge_cases.py`)**: **15/15 PASS (0 failed)** on all 3 physical VMs (corrupt PDFs, zero-byte files, extension spoofing, ZIP bombs/path traversal, password-protected PDF/ZIP/OOXML, multi-script language gate, MCP DoS & schema validation, mail outbox idempotency/sanitization, symlink defenses).
+- **3-Node Multi-Host Raft Failover (`tools/qualify_3node_ha.py`)**: **4/4 PASS** (3/3 healthy → kill Node 3, 2/3 quorum survives → kill Node 2, 1/3 minority refuses writes → restart Nodes 2 & 3, Raft log catch-up & 3/3 repair).
+- **Constrained Single-Device Profile (`CPUQuota=200% MemoryMax=2560M MemorySwapMax=0`)**: **PASS** — 8 real docs with full OCR and all 13 export formats in `15.179 s`, **`1.0 GiB` peak RAM**, 0 swap, 0 OOM.
+- **Full-Host 4-Worker RAM-Capped Check**: **48/48 PASS**, 0 errors, `3.40 GiB` peak RAM, `sroie:total` 16/16 (100% Rust-verified), `cord:total` 14/14 (100%).
+
+### Phase 3 — Final 25,000-Document Truth Qualification (5 Disjoint Sets × 5,000 Docs)
+
+Evidence: `/mnt/datavol/doxray-qualification/phase3-25k-v1/phase3-25k-final-truth.json` (run via `tools/run_phase3_25k.py`, `--workers 24 --ocr-pool 4 --ocr-threads 1 --batch-size 8 --rpm 145`, 60 s graceful-reap rolling worker recycling, live 3-node etcd Raft quorum commits on `doxray/phase3/set-1..5`).
+
+#### Aggregate Telemetry (25,000 Distinct Real Documents)
+
+| Metric | Phase 3 Measured Result |
+| --- | --- |
+| Documents completed | **24,976 / 25,000** (99.90%) across 5 strictly disjoint 5,000-doc sets |
+| Total wall time | **6,105.49 s** (101.8 min) |
+| Overall end-to-end speed | **`0.2445 s/page`** (4.09× faster than the `1.000 s/page` target) |
+| Muse API calls | **9,651** (`0.3864 req/page`, including 191 tiebreaks) |
+| Zero-Muse fast-path docs | **14,855** (**59.48%** processed locally with 0 AI calls) |
+| Intake split (13 input formats) | **12,504 raw** / **12,472 ZIP** (`10,026` PNG, `7,000` TIF, `3,520` PDF, `2,046` JPG, `268` CSV, `268` TSV, `268` JSON, `263` JSONL, `263` TXT, `264` MD, `263` HTML, `264` DOCX, `263` XLSX) |
+| Exports reconciled (all 13 formats) | **40,586** SHA-256 hashes verified |
+| Custom + Prefilled instruction checks | **5/5 sets PASS** (100%) |
+| 3-Node etcd Raft quorum commits | **5/5 sets committed** (`3/3` healthy voters on `51.91.166.69`, `148.113.59.53`, `148.113.37.132`) |
+| Peak User RSS / Avg Host CPU | **11.616 GiB** peak RSS / **4.08 vCPUs** avg (51% of 8 vCPU host) |
+| OCR worker recycles / errors | **193** graceful rolling recycles / **0** `local_ppocr_socket_unavailable` errors / **0** Rust engine errors |
+| Harness batch exceptions | **3 / 3,125 batches** (0.096% — all 3 were Python scorer `NoneType` null-field exceptions) |
+
+#### Per-Set Breakdown
+
+| Set | Completed | Wall (s) | Speed (`s/p`) | Muse Calls | Fast Path | Exports | Peak RSS (GiB) | Avg vCPUs | Batch Errs | etcd Quorum |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Set 1 | 5,000 / 5,000 | 1,354.57 | 0.2709 | 2,107 | 2,993 | 8,125 | 10.770 | 3.69 | 0 | 3/3 committed |
+| Set 2 | 4,984 / 5,000 | 1,172.02 | 0.2352 | 1,889 | 2,952 | 8,099 | 11.616 | 4.25 | 2 | 3/3 committed |
+| Set 3 | 5,000 / 5,000 | 1,200.02 | 0.2400 | 1,898 | 2,964 | 8,125 | 10.915 | 4.19 | 0 | 3/3 committed |
+| Set 4 | 4,992 / 5,000 | 1,185.91 | 0.2376 | 1,889 | 2,968 | 8,112 | 10.417 | 4.18 | 1 | 3/3 committed |
+| Set 5 | 5,000 / 5,000 | 1,192.97 | 0.2386 | 1,868 | 2,978 | 8,125 | 11.227 | 4.15 | 0 | 3/3 committed |
+
+#### Aggregate Field Accuracy (`14,293` Labeled Fields Across 25,000 Docs)
+
+| Field Cohort | N | Pass A (Local) | Pass B (Punct) | Pass B (Strict) | Native Rust SCRC Verified | False-Verify |
+| --- | --- | --- | --- | --- | --- | --- |
+| `enterprise:company` (9 formats) | 2,384 | 100.00% | **100.00%** (2,384/2,384) | 100.00% | **100.00%** | 0 |
+| `enterprise:date` (9 formats) | 2,384 | 100.00% | **100.00%** (2,384/2,384) | 100.00% | **100.00%** | 0 |
+| `enterprise:address` (9 formats) | 2,384 | 100.00% | **100.00%** (2,384/2,384) | 100.00% | **100.00%** | 0 |
+| `enterprise:total` (9 formats) | 2,381 | 100.00% | **100.00%** (2,381/2,381) | 100.00% | **100.00%** | 0 |
+| `sroie:total` | 959 | 54.95% | **98.44%** (944/959) | 98.44% | **98.33%** (943/959) | 15 |
+| `sroie:date` | 960 | 67.92% | **98.23%** (943/960) | 98.23% | **98.12%** (942/960) | 16 |
+| `cord:total` | 921 | 66.56% | **98.05%** (903/921) | 98.05% | **93.16%** (858/921) | 17 |
+| `sroie:company` | 960 | 45.00% | **92.81%** (891/960) | 91.25% | **83.02%** (797/960) | 57 |
+| `sroie:address` | 959 | 18.56% | **80.19%** (769/959) | 69.66% | **74.97%** (719/959) | 161 |
+| **Overall Labeled Fields** | **14,293** | **83.50%** | **97.83%** (13,983/14,293) | **97.02%** | **96.50%** (13,792/14,293) | **266** |
+
+#### Aggregate Transcript Quality (`10,994` Reference-Labeled Pages)
+
+| Cohort | Pages | Pass A CER | Pass B CER | Pass B Bag Err (Order-Free) | Pass B Word F1 |
+| --- | --- | --- | --- | --- | --- |
+| `doclaynet_pdf` (native PDFs, 0 Muse calls) | 2,230 | 8.41% | **8.41%** | **1.25%** | **96.14%** |
+| `doclaynet` (scanned rasters) | 7,644 | 35.77% | **13.20%** | **7.10%** | **88.27%** |
+| `funsd` (noisy forms) | 160 | 46.27% | **43.48%** | **3.36%** | **84.19%** |
+| `sroie` (thermal receipts) | 960 | 20.42% | **20.26%** | **8.36%** | **76.16%** |
