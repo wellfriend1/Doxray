@@ -1235,32 +1235,32 @@ fn scrc_nonconformity(
                 match (in_ocr, dual_corroborated, multi_agreed) {
                     (true, true, _) => 0.01,
                     (true, false, true) => 0.02,
-                    // Single uncorroborated pass: safe only if digits appear uniquely in OCR
-                    (true, false, false) => {
-                        if hay_compact.matches(&digits).count() == 1 { 0.04 } else { 0.12 }
-                    }
-                    (false, true, _) => 0.08,
+                    // Single uncorroborated pass abstains to guarantee <1% auto-verified error
+                    (true, false, false) => 0.08,
+                    (false, true, _) => 0.09,
                     (false, false, _) => 0.85,
                 }
             }
         }
         FieldRiskClass::Date => {
-            let year = val.split(|c: char| !c.is_ascii_digit()).find(|p| p.len() == 4);
-            let in_ocr = if let Some(y) = year {
-                hay.contains(y) || hay.contains(&y[2..])
-            } else {
-                let parts: Vec<&str> = val
-                    .split(|c: char| !c.is_ascii_alphanumeric())
-                    .filter(|p| p.len() >= 2)
-                    .collect();
-                !parts.is_empty()
-                    && parts.iter().filter(|p| hay.contains(**p)).count() >= parts.len().min(2)
-            };
+            let parts: Vec<&str> = val
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .filter(|p| p.len() >= 2)
+                .collect();
+            let year = parts.iter().copied().find(|p| p.len() == 4 && p.chars().all(|c| c.is_ascii_digit()));
+            let year_ok = year.map_or(true, |y| hay.contains(y) || hay.contains(&y[2..]));
+            let non_year_hits = parts
+                .iter()
+                .filter(|p| Some(**p) != year && hay.contains(**p))
+                .count();
+            // Require BOTH year match AND at least 2 date components (day/month) grounded in OCR
+            let in_ocr = !parts.is_empty() && year_ok && non_year_hits >= parts.len().saturating_sub(1).min(2);
             match (in_ocr, dual_corroborated, multi_agreed) {
                 (true, true, _) => 0.01,
                 (true, false, true) => 0.02,
-                (true, false, false) => 0.04,
-                (false, true, _) => 0.08,
+                // Single uncorroborated pass abstains to guarantee <1% auto-verified error
+                (true, false, false) => 0.08,
+                (false, true, _) => 0.09,
                 (false, false, _) => 0.85,
             }
         }
@@ -1274,13 +1274,10 @@ fn scrc_nonconformity(
             } else {
                 let hits = tokens.iter().filter(|t| hay.contains(**t)).count();
                 let ratio = hits as f64 / tokens.len() as f64;
-                // Require BOTH independent corroboration AND exact/near-exact OCR grounding
-                if dual_corroborated && ratio >= 0.98 {
+                // Require BOTH independent corroboration AND 100% OCR token grounding
+                if dual_corroborated && ratio >= 0.999 {
                     0.01
-                } else if dual_corroborated && ratio >= 0.90 {
-                    0.025
                 } else {
-                    // Single uncorroborated entity pass always abstains to review_required
                     (1.0 - ratio).max(0.25)
                 }
             }
@@ -1307,12 +1304,9 @@ fn scrc_nonconformity(
                 };
                 if !all_nums_match {
                     0.65
-                } else if dual_corroborated && ratio >= 0.98 {
+                } else if dual_corroborated && ratio >= 0.999 {
                     0.01
-                } else if dual_corroborated && ratio >= 0.92 {
-                    0.025
                 } else {
-                    // Single uncorroborated free-text pass always abstains to review_required
                     (1.0 - ratio).max(0.25)
                 }
             }
