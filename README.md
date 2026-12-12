@@ -3,7 +3,7 @@
 [![Rust](https://img.shields.io/badge/100%25%20Pure%20Rust-1.95%2B-orange?logo=rust)](https://www.rust-lang.org/)
 [![Throughput](https://img.shields.io/badge/Speed-0.1089%20s%2Fpage-brightgreen)](#25000-document-qualification-benchmarks)
 [![RAM & CPU](https://img.shields.io/badge/Footprint-0.897%20GiB%20%7C%200.36%20vCPU-brightgreen)](#25000-document-qualification-benchmarks)
-[![Verified Error](https://img.shields.io/badge/SCRC%20v4%20Verified%20Error-0.24%25-brightgreen)](#25000-document-qualification-benchmarks)
+[![Verified Error](https://img.shields.io/badge/SCRC%20v4%20Verified%20Error-0.17%25-brightgreen)](#60000-document-3-tier-qualification-benchmarks)
 [![HA Quorum](https://img.shields.io/badge/HA%20Cluster-3--Node%20etcd%20Raft-blue)](#deployment-topologies)
 [![MCP Native](https://img.shields.io/badge/MCP-JSON--RPC%202.0%20Native-purple)](#native-mcp-server)
 

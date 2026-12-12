@@ -439,3 +439,35 @@ Architecture: `doxray vision-bench` with pure-Rust 4-slot `DecodeSemaphore`, `MA
 | `doclaynet_pdf` (native PDFs, 0 AI calls) | 7,496 | **`0.00%`** | **`100.00%`** |
 | `doclaynet` (hard scanned rasters) | 3,993 | **`2.62%`** | **`97.01%`** |
 | `funsd` (noisy forms) | 190 | **`1.90%`** | **`96.18%`** |
+
+---
+
+### Phase 5 — 100% Pure-Rust 60,000-Document 3-Tier Mega Qualification
+
+Candidate binary: `doxray-pure-rust` (SHA-256 `8490b2d5c71929199e5a7003cffabb9193fb2299cf8de7486bdbd15e27fcff7b`, commit `fe4b9d6`, **100% Pure Rust — zero Python**).
+Instruction Gate: `custom_plain_language_ok = true`, prefilled templates (`employee_details`, `invoice_to_po`, `receipt_ledger`, `compliance_audit`) verified.
+
+#### Aggregate Telemetry Across All 60,000 Documents
+
+| Tier | Completed | Wall (s) | Speed (`s/p`) | AI Calls | Fast Path | ZIP Docs | Peak RAM | Avg CPU | Errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Tier 1: 20k Hard-Scan Very Noisy** | 19,954 / 20,000 | 5,119.1 | `0.2565` | 8,583 | 0 | 0 | `0.871 GiB` | `0.42 vCPU` | 16 |
+| **Tier 2: 20k Normal Mixed (Raw)** | 20,000 / 20,000 | 1,982.7 | `0.0991` | 4,500 | 10,000 | 0 | `0.940 GiB` | `0.51 vCPU` | **0** |
+| **Tier 3: 20k ZIP-Only (All 13 In/Out)** | 20,000 / 20,000 | 1,116.2 | `0.0558` | 2,692 | 15,384 | 20,000 | `0.940 GiB` | `0.65 vCPU` | **0** |
+| **TOTAL (60,000 REAL DOCS)** | **59,954 / 60,000 (`99.92%`)** | **8,218.0 s** (137.0 m) | **`0.1371 s/p`** (`7.30 p/s`) | **15,775** (`0.263 req/p`) | **25,384** | **20,000** | **`0.940 GiB`** (`< 1 GiB`) | **`0.472 vCPU`** (`< 1 vCPU`) | **16** |
+
+#### Accuracy & Format Coverage (`80,286` Labeled Fields + `21,971` Labeled Transcript Pages)
+- **Overall Labeled Fields (`80,286` fields):** **`99.21%` raw accuracy (`0.79%` raw error)** | **`77,010 / 80,286` (`95.9%`) SCRC v4 verified with `132` FV → `0.17%` auto-verified error (`99.83%` accuracy)**.
+- **Per-Tier Hard-Scan Field SCRC v4 Selective Error:**
+  - `enterprise:*` (all 9 formats): **`0.00%`** (`0` FV across all 3 tiers)
+  - `sroie:date`: **`0.52%`** (Tier 1) / **`0.24%`** (Tier 2) / **`0.50%`** (Tier 3)
+  - `sroie:total`: **`1.01%`** (Tier 1) / **`1.55%`** (Tier 2) / **`1.11%`** (Tier 3)
+  - `sroie:company`: **`2.12%`** (Tier 1) / **`1.89%`** (Tier 2) / **`1.92%`** (Tier 3)
+  - `sroie:address`: **`5.35%`** (Tier 1) / **`5.01%`** (Tier 2) / **`5.27%`** (Tier 3)
+- **Transcript Quality:**
+  - `doclaynet` hard scanned rasters (`14,314` pages total): **`94.39%–95.96%` Word F1** / **`2.32%–2.62%` weighted bag error**
+  - `funsd` noisy forms (`198` pages): **`96.32%` Word F1** / **`1.83%` weighted bag error**
+  - `doclaynet_pdf` native PDFs (`7,459` pages): **`100.00%` Word F1** / **`0.00%` bag error**
+- **Tier 3 Equal Format Distribution (`20,000` ZIP-only docs, `0` errors):**
+  - All 13 input formats: `1,538–1,540` docs each (`csv`, `docx`, `html`, `jpg`, `json`, `jsonl`, `md`, `pdf`, `png`, `tif`, `tsv`, `txt`, `xlsx`).
+  - All 13 output formats: `1,477–1,604` docs each (`csv`, `docx`, `html`, `json`, `jsonl`, `md`, `parquet`, `pdf`, `summary`, `tsv`, `txt`, `xlsx`, `zip`), **`59,954` total export SHA-256 hashes verified**.
