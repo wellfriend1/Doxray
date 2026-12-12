@@ -1,0 +1,70 @@
+DOXRAY DUAL LICENSE AGREEMENT
+(Source-Available Non-Commercial — No Modification Allowed / Commercial License)
+
+Copyright (c) 2026 Wellfriend / Doxray Authors. All rights reserved.
+
+This software and all associated documentation, source code, binaries, schemas,
+and assets (collectively, the "Software") are made available under a DUAL LICENSE
+model. You must comply with either License Track A (Non-Commercial, Unmodified
+Use Only) OR obtain License Track B (Commercial License) prior to use.
+
+================================================================================
+TRACK A: NON-COMMERCIAL / EVALUATION LICENSE (NO MODIFICATION ALLOWED)
+================================================================================
+
+1. Grant of Limited Right.
+   Subject to strict compliance with all terms below, the Copyright Holder grants
+   you a limited, revocable, non-exclusive, non-transferable, non-sublicensable
+   license to view, compile, and execute the Software SOLELY in its exact,
+   UNMODIFIED form for personal, educational, or internal non-commercial
+   evaluation purposes.
+
+2. Strict Prohibition on Modifications (No Modification Allowed).
+   YOU MAY NOT:
+   (a) modify, alter, patch, adapt, translate, or create any derivative works
+       based upon the Software or any portion thereof;
+   (b) remove, obscure, or alter any copyright, trademark, licensing, or
+       attribution notices in the Software;
+   (c) redistribute modified versions of the Software in source or binary form;
+   (d) circumvent or disable licensing, verification, or integrity mechanisms
+       within the Software.
+
+3. Strict Prohibition on Commercial Use.
+   Under Track A, YOU MAY NOT use the Software, directly or indirectly, for:
+   (a) any commercial, revenue-generating, or production business operations;
+   (b) offering the Software as a hosted service, SaaS, API, managed service,
+       or cloud platform to third parties;
+   (c) embedding, bundling, or white-labeling the Software inside any commercial
+       product or service.
+
+4. Redistribution of Unmodified Copies.
+   You may not redistribute copies of the Software to third parties without
+   prior written permission from the Copyright Holder, except by linking
+   directly to the official repository.
+
+================================================================================
+TRACK B: COMMERCIAL LICENSE
+================================================================================
+
+Commercial production use, commercial SaaS/API hosting, OEM/white-label
+embedding, enterprise SLA support, or any authorized modification of the
+Software requires a separate written Commercial License from the Copyright
+Holder. See LICENSE-COMMERCIAL.md for details.
+
+================================================================================
+GENERAL TERMS (APPLICABLE TO TRACK A)
+================================================================================
+
+5. Termination.
+   Any breach of the terms of this License — including any unauthorized
+   modification or commercial use — automatically and immediately terminates
+   your rights under this License.
+
+6. No Warranty; Limitation of Liability.
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY,
+   WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF,
+   OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
